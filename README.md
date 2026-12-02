@@ -43,7 +43,7 @@ It runs as its own Hoard with its own server, port, data folder and MCP bridge. 
 - Video, audio and photo posts from YouTube, X, Instagram, TikTok, SoundCloud, Vimeo, Twitch, Reddit, Facebook, Bilibili and any other site yt-dlp supports, using yt-dlp, gallery-dl and ffmpeg as separate programs.
 - Formats `video`, `audio` (MP3 with ffmpeg), `image` or `auto` (video, with a fallback to photos). Choose quality, sections or optional playlists. The queue runs one download at a time with progress, cancel and retry.
 - A "Sign in with <site>" button for private posts, using the app's own browser profile; the user signs in, never the assistant.
-- Read a social post as text from the app or with `read_post`. The app tries its browser profile first, then gallery-dl with the saved session, then Camoufox if installed.
+- Read a social post as text from the app or with `read_post`. The app tries its own browser profile first. If that fails, it tries gallery-dl with the saved session only for X, Instagram, Threads and TikTok. If the post is still unavailable, it tries Camoufox when installed, using a persistent profile per site under the sessions folder and loading any saved session cookies.
 - Automatic yt-dlp updates are enabled by default. The app attempts an update when a download uses an old build or fails in a way that suggests an outdated version. This can be disabled in Settings.
 - Finished downloads can be saved as links tagged `descarga`.
 
@@ -65,7 +65,7 @@ It runs as its own Hoard with its own server, port, data folder and MCP bridge. 
 
 ## How to run it
 
-Requires Node.js 22.13 or later with built-in `node:sqlite`. The web interface is in Spanish. Install the Node dependencies and build the web interface before starting the server.
+Requires Node.js 22.13 or later with built-in `node:sqlite`. To run locally, use Node.js directly without Docker. The web interface is in Spanish. Install the Node dependencies and build the web interface before starting the server.
 
 ```sh
 npm install
@@ -73,7 +73,7 @@ npm run build
 npm start          # http://127.0.0.1:5181
 ```
 
-The server binds to `127.0.0.1`. With `npm start`, if the preferred port is busy the server tries the next 100 ports. Set `PORT_STRICT=1` to use only the preferred port. `npm run open` starts the server and opens the browser on Windows. `npm run dev` runs the API with `node --watch` and Vite (default UI port `5173`). If you set `LINKS_PORT` when using either helper, choose a free port.
+The server binds to `127.0.0.1`. With `npm start`, if the preferred port is busy the server checks up to 100 subsequent ports, stopping at 65535. Set `PORT_STRICT=1` to use only the preferred port. `npm run open` starts the server and opens the browser on Windows. `npm run dev` runs the API with `node --watch` and Vite (default UI port `5173`). If you set `LINKS_PORT` when using either helper, choose a free port.
 
 | Variable | Purpose |
 | --- | --- |

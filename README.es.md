@@ -43,7 +43,7 @@ Funciona como un Hoard propio, con su servidor, puerto, carpeta de datos y puent
 - Vídeo, audio y publicaciones de fotos de YouTube, X, Instagram, TikTok, SoundCloud, Vimeo, Twitch, Reddit, Facebook, Bilibili y cualquier otro sitio que admita yt-dlp, usando yt-dlp, gallery-dl y ffmpeg como programas aparte.
 - Formatos `video`, `audio` (MP3 con ffmpeg), `image` o `auto` (vídeo con alternativa de fotos). Puedes elegir calidad, tramos o listas de reproducción opcionales. La cola procesa una descarga a la vez con progreso, cancelación y reintento.
 - Un botón «Iniciar sesión con <sitio>» para publicaciones privadas, con el perfil de navegador propio de la app; inicias sesión tú, nunca el asistente.
-- Lee una publicación social como texto desde la app o con `read_post`. La app prueba primero su perfil de navegador, luego gallery-dl con la sesión guardada y después Camoufox si está instalado.
+- Lee una publicación social como texto desde la app o con `read_post`. La app prueba primero su propio perfil de navegador. Si falla, prueba gallery-dl con la sesión guardada solo para X, Instagram, Threads y TikTok. Si la publicación sigue sin estar disponible, prueba Camoufox si está instalado, con un perfil persistente por sitio dentro de la carpeta de sesiones. Carga las cookies de la sesión cuando están guardadas.
 - Las actualizaciones automáticas de yt-dlp están activadas por defecto. La app intenta actualizarlo cuando una descarga usa una versión antigua o falla de una forma que apunta a una versión desfasada. Se puede desactivar en Ajustes.
 - Las descargas terminadas se pueden guardar como enlaces con la etiqueta `descarga`.
 
@@ -65,7 +65,7 @@ Funciona como un Hoard propio, con su servidor, puerto, carpeta de datos y puent
 
 ## Cómo ejecutarlo
 
-Requiere Node.js 22.13 o posterior con `node:sqlite` integrado. La interfaz web está en castellano. Instala las dependencias de Node y compila la interfaz web antes de arrancar el servidor.
+Requiere Node.js 22.13 o posterior con `node:sqlite` integrado. El arranque local usa Node.js directamente, sin Docker. La interfaz web está en castellano. Instala las dependencias de Node y compila la interfaz web antes de arrancar el servidor.
 
 ```sh
 npm install
@@ -73,7 +73,7 @@ npm run build
 npm start          # http://127.0.0.1:5181
 ```
 
-El servidor escucha en `127.0.0.1`. Con `npm start`, si el puerto preferido está ocupado, el servidor prueba los 100 siguientes. Usa `PORT_STRICT=1` para usar solo el puerto preferido. `npm run open` arranca el servidor y abre el navegador en Windows. `npm run dev` ejecuta la API con `node --watch` y Vite (puerto `5173` por defecto para la interfaz). Si defines `LINKS_PORT` al usar cualquiera de los dos scripts, elige un puerto libre.
+El servidor escucha en `127.0.0.1`. Con `npm start`, si el puerto preferido está ocupado, el servidor prueba hasta los 100 puertos siguientes, sin pasar de 65535. Usa `PORT_STRICT=1` para usar solo el puerto preferido. `npm run open` arranca el servidor y abre el navegador en Windows. `npm run dev` ejecuta la API con `node --watch` y Vite (puerto `5173` por defecto para la interfaz). Si defines `LINKS_PORT` al usar cualquiera de los dos scripts, elige un puerto libre.
 
 | Variable | Para qué sirve |
 | --- | --- |

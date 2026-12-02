@@ -2,7 +2,7 @@
 
 Spanish summary below.
 
-Any saved text with extracted content (a web page, a PDF, a DOCX or EPUB, an arXiv paper) can be read at five levels of detail, from the whole text down to a map of its themes. Levels 1 and 2 are literal and computed from the saved extraction every time; levels 3 to 5 are written by the Hub's language model once per text version and language and kept with the link. Literal and generated material never mix: every generated item points at the paragraph it comes from.
+Any saved text with extracted content (a web page, a PDF, a DOCX or EPUB, an arXiv paper) can be read at five levels of detail, from the whole text down to a map of its themes. Levels 1 and 2 are literal and computed from the saved extraction every time; levels 3 to 5 are written by the Hub's language model once per text version and language and kept with the link. The key ideas point to supporting paragraphs, and the theme map points to sections.
 
 | Level | Name | What it is | Made by |
 | --- | --- | --- | --- |
@@ -58,7 +58,7 @@ Offsets are JavaScript UTF-16 indices into the saved text, the same paragraph id
 
 ## Notes
 
-A highlight (with or without a note) belongs to the paragraph that contains it, so it shows next to that passage at every level: under its section at levels 2 and 3, as a count at levels 4 and 5. **+ nota** on any item saves a highlight of that passage with the note.
+A highlight (with or without a note) belongs to the paragraph that contains it. Levels 2 and 3 show notes under the section. Levels 4 and 5 show counts. Use **+ nota** beside a sentence, key idea or section line to save a highlight of its passage with the note.
 
 ## Generation
 
@@ -90,7 +90,7 @@ The link is saved (or updated) with that content and is not fetched again from t
 
 ## En español
 
-Plegar lee cualquier texto guardado (web, PDF, DOCX, EPUB, artículo de arXiv) en cinco niveles: completo, frases clave literales, idea clave y por qué de cada sección, una línea por sección y mapa de temas. Los dos primeros salen del texto sin modelo; los otros tres los escribe una vez el modelo de las Sparks a través del Hub y quedan guardados por versión del texto e idioma. Se cambia de nivel con el deslizador o las teclas 1-5, + y −; cada elemento abre su párrafo en el texto completo o en la página original, y las notas siguen con su pasaje en todos los niveles. El plegado se descarga como JSON abierto (`links-fold`). La traducción bilingüe muestra cada párrafo con su traducción debajo y la guarda por idioma. La extensión de `extension/` (Brave, Chrome, Edge) manda la pestaña tal como la ves, con tu sesión, y la abre plegada. Los agentes leen nivel a nivel con `fold_link`, `fold_read` y `translate_link`.
+Plegar lee cualquier texto guardado (web, PDF, DOCX, EPUB, artículo de arXiv) en cinco niveles: completo, frases clave literales, idea clave y por qué de cada sección, una línea por sección y mapa de temas. Los dos primeros salen del texto sin modelo; los otros tres los escribe una vez el modelo de las Sparks a través del Hub y quedan guardados por versión del texto e idioma. Se cambia de nivel con el deslizador o las teclas 1-5, + y −; los extractos abren su pasaje y el mapa de temas lleva a las secciones correspondientes. Los niveles 2 y 3 muestran las notas y los niveles 4 y 5 muestran el recuento. El JSON abierto (`links-fold`) se descarga con `GET /api/links/:id/fold?download=1`. La traducción bilingüe muestra cada párrafo con su traducción debajo y la guarda por idioma. La extensión de `extension/` (Brave, Chrome, Edge) manda la pestaña tal como la ves, con tu sesión, y la abre plegada. Los agentes leen nivel a nivel con `fold_link`, `fold_read` y `translate_link`.
 
 Tras cambiar de rama o actualizar el código, ejecuta `npm ci` desde la raíz del proyecto antes de `npm test`.
 Si un PDF queda guardado con el nombre del archivo, sin texto, y el motivo indica que falta `unpdf`

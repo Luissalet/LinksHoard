@@ -162,9 +162,10 @@ export const TOOLS = [
     }),
 
   tool("list_links",
-    "List saved links by state, tag, site or date.\nList saved links, most recent first. state: unread (default), read, archived or all. Optional tag, site and since (an ISO date, an age like 7d or hace 2 horas, or hoy/ayer/esta semana). Paginated (limit up to 100).\nSinónimos: enlaces, lo que guardé, bandeja, qué tengo guardado, lista de lecturas, pendientes de leer",
+    "List saved links by state, favorite, tag, site or date.\nList saved links, most recent first. state: unread (default), read, archived or all. Optional tag, site and since (an ISO date, an age like 7d or hace 2 horas, or hoy/ayer/esta semana). Paginated (limit up to 100).\nSinónimos: enlaces, lo que guardé, bandeja, qué tengo guardado, lista de lecturas, pendientes de leer",
     z.object({
       state: z.enum(["unread", "read", "archived", "all"]).default("unread"),
+      favorite: z.boolean().optional(),
       tag: z.string().max(40).optional(),
       site: z.string().max(200).optional(),
       since: z.string().max(40).optional().describe(SINCE_HELP),
@@ -172,7 +173,7 @@ export const TOOLS = [
       cursor: z.number().int().min(0).default(0).describe("Offset for paging; use next_cursor from the previous call"),
     }), RO,
     (a) => {
-      const out = links.listLinks({ state: a.state, tag: a.tag, site: a.site, since: a.since, limit: a.limit, cursor: a.cursor });
+      const out = links.listLinks({ state: a.state, favorite: a.favorite, tag: a.tag, site: a.site, since: a.since, limit: a.limit, cursor: a.cursor });
       return { total: out.total, items: out.items.map(present), next_cursor: out.nextCursor };
     }),
 

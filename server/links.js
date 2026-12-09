@@ -179,6 +179,7 @@ export function markFetchPending(id) {
 
 export const listFilter = z.object({
   state: z.enum(["unread", "read", "archived", "all"]).default("unread"),
+  favorite: z.union([z.boolean(), z.literal("true"), z.literal("false")]).transform((value) => value === true || value === "true").optional(),
   tag: z.string().trim().max(40).optional(),
   site: z.string().trim().max(200).optional(),
   q: z.string().trim().max(200).optional(),
@@ -226,6 +227,7 @@ export function listLinks(query = {}) {
   const f = listFilter.parse(query);
   const clauses = [stateClause(f.state)];
   const params = [];
+  if (f.favorite !== undefined) { clauses.push("favorite = ?"); params.push(f.favorite ? 1 : 0); }
   if (f.tag) { clauses.push("tags LIKE ?"); params.push(`%"${f.tag}"%`); }
   if (f.site) { clauses.push("site = ?"); params.push(f.site); }
   const since = resolveSince(f.since);
@@ -240,7 +242,7 @@ export function listLinks(query = {}) {
   const where = clauses.length ? `WHERE ${clauses.join(" AND ")}` : "";
   const total = db().prepare(`SELECT COUNT(*) AS n FROM links ${where}`).get(...params).n;
   const items = db()
-    .prepare(`SELECT * FROM links ${where} ORDER BY saved_at DESC LIMIT ? OFFSET ?`)
+    .prepare(`SELECT * FROM links ${where} ORDER BY saved_at DESC, rowid DESC LIMIT ? OFFSET ?`)
     .all(...params, f.limit, f.cursor)
     .map(row);
   return { total, items, nextCursor: f.cursor + f.limit < total ? f.cursor + f.limit : null, ftsEnabled: ftsEnabled() };

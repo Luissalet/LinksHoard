@@ -26,16 +26,21 @@ export default function LinkList({ title, description, state, showSave = false, 
   const { notify, refresh } = useApp();
   const tagParam = useQueryParam("tag");
   const [items, setItems] = useState(null);
+  const [failure, setFailure] = useState(false);
+  const [cursor, setCursor] = useState(0);
+  const [result, setResult] = useState(null);
+  const requestId = useRef(0);
+  const en = document.documentElement.lang.startsWith("en");
   const queryParam = useQueryParam("q");
   const siteParam = useQueryParam("site");
   const [q, setQ] = useState(queryParam);
   const [site, setSite] = useState(siteParam);
-  useEffect(() => { setQ(queryParam); }, [queryParam]);
-  useEffect(() => { setSite(siteParam); }, [siteParam]);
+  useEffect(() => { setCursor(0); setQ(queryParam); }, [queryParam]);
+  useEffect(() => { setCursor(0); setSite(siteParam); }, [siteParam]);
   const [sites, setSites] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [batch, setBatch] = useState(null);
-  useEffect(() => { setBatch(null); }, [q, site, state, tagParam]);
+  useEffect(() => { setBatch(null); }, [q, site, state, tagParam, cursor]);
 
   const checkLink = (id, checked) => setBatch((previous) => {
     const next = new Set(previous);
@@ -47,15 +52,27 @@ export default function LinkList({ title, description, state, showSave = false, 
   const listRef = useRef(null);
 
   const load = useCallback(async () => {
-    const filter = { state: state === "all" ? "all" : state, tag: tagParam || undefined, site: site || undefined, q: q || undefined, limit: 100 };
-    const out = await api.links.list(filter);
-    let list = out.items;
-    if (favoriteOnly) list = list.filter((l) => l.favorite);
-    setItems(list);
-    setSelectedId((prev) => (list.some((l) => l.id === prev) ? prev : list[0]?.id ?? null));
-  }, [state, tagParam, site, q, favoriteOnly]);
+    const id = ++requestId.current;
+    try {
+      const out = await api.links.list({ state, tag: tagParam, site, q, favorite: favoriteOnly || undefined, cursor, limit: 50 });
+      if (requestId.current !== id) return;
+      if (cursor > 0 && !out.items.length) { setCursor(Math.max(0, cursor - 50)); return; }
+      setFailure(false);
+      setResult(out);
+      setItems(out.items);
+      setSelectedId((prev) => (out.items.some((link) => link.id === prev) ? prev : out.items[0]?.id ?? null));
+    } catch {
+      if (requestId.current === id) setFailure(true);
+    }
+  }, [state, tagParam, site, q, favoriteOnly, cursor]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    setItems(null);
+    setResult(null);
+    setFailure(false);
+    const timer = setTimeout(load, q ? 160 : 0);
+    return () => { clearTimeout(timer); requestId.current++; };
+  }, [load, q]);
   useCopilotRefresh(load);
   useEffect(() => { api.sites().then(setSites).catch(() => {}); }, []);
   // Poll while any link is still fetching, so title/excerpt appear without a manual refresh.
@@ -99,7 +116,7 @@ export default function LinkList({ title, description, state, showSave = false, 
       title={title}
       description={description}
       actions={
-        <select className="field field-sm w-[180px]" value={site} onChange={(e) => setSite(e.target.value)} aria-label="Filtrar por sitio">
+        <select className="field field-sm w-[180px]" value={site} onChange={(e) => { setCursor(0); setSite(e.target.value); }} aria-label="Filtrar por sitio">
           <option value="">Todos los sitios</option>
           {sites.map((s) => <option key={s.site} value={s.site}>{s.site} ({s.count})</option>)}
         </select>
@@ -108,7 +125,7 @@ export default function LinkList({ title, description, state, showSave = false, 
       {showSave && <SaveBox notify={notify} onSaved={() => { load(); refresh(); }} />}
       {before}
       <div className="mb-4">
-        <input className="field" type="search" placeholder="Buscar en título, texto, notas y etiquetas…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar enlaces" />
+        <input className="field" type="search" placeholder="Buscar en título, texto, notas y etiquetas…" value={q} onChange={(e) => { setCursor(0); setQ(e.target.value); }} aria-label="Buscar enlaces" />
       </div>
       {tagParam && (
         <div className="mb-3 flex items-center gap-2 text-[13px]">
@@ -121,8 +138,13 @@ export default function LinkList({ title, description, state, showSave = false, 
         onStart={() => setBatch(new Set())} onCancel={() => setBatch(null)}
         onAll={() => setBatch(new Set(items.map((link) => link.id)))}
         onApplied={() => { setBatch(null); load(); refresh(); }} />}
-      {items === null ? (
-        <p className="help">Cargando…</p>
+      {failure ? (
+        <div className="help my-3 flex flex-wrap items-center gap-2" role="alert">
+          {en ? "Could not load links." : "No se han podido cargar los enlaces."}
+          <button type="button" className="btn" onClick={() => { setFailure(false); load(); }}>{en ? "Retry" : "Reintentar"}</button>
+        </div>
+      ) : items === null ? (
+        <p className="help" role="status">{en ? "Loading…" : "Cargando…"}</p>
       ) : items.length === 0 ? (
         <Empty text={q || tagParam || site ? "No hay enlaces que coincidan con el filtro." : "Todavía no has guardado nada aquí. Pega una URL arriba para empezar."} />
       ) : (
@@ -141,6 +163,17 @@ export default function LinkList({ title, description, state, showSave = false, 
             />
           ))}
         </ul>
+      )}
+      {!failure && result && (cursor > 0 || result.nextCursor !== null) && (
+        <nav className="mt-4 flex flex-wrap items-center gap-2" aria-label={en ? "Library pages" : "Páginas de la biblioteca"}>
+          <span className="help">{cursor + 1}–{cursor + result.items.length} / {result.total}</span>
+          {cursor > 0 && <button className="btn" type="button" onClick={() => setCursor(Math.max(0, cursor - 50))}>
+            {en ? "Previous" : "Anterior"}
+          </button>}
+          {result.nextCursor !== null && <button className="btn" type="button" onClick={() => setCursor(result.nextCursor)}>
+            {en ? "Next" : "Siguiente"}
+          </button>}
+        </nav>
       )}
       <p className="help mt-4 text-[11px]">Atajos: j/k para moverte, Intro para abrir, e archiva, r marca leído/sin leer.</p>
     </Page>

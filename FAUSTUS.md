@@ -16,10 +16,14 @@ Faustus reads a long saved text (web page, PDF, DOCX, EPUB, arXiv paper) level b
 
 `read_post` tries the Chromium profile of Links, then gallery-dl with the saved session, then Camoufox when `media_tools` reports it installed (a Firefox without automation traces, one persistent profile per site under `sessions/camoufox`, fed the saved session's cookies); `via` in the answer says which one read the post.
 
-## Related across the family
+## Biblioteca y familia
 
-The reader (`client/src/pages/Reader.jsx`) mounts the shared `<hoard-related>` element right after `<ArticleQuestions>` through `client/src/components/FamilyRelated.jsx` (`uri="hoard://links/link/<id>"`, the title, `text-from=".reader-text"`, Spanish); a link without text gets it before the video panels, with its title only. The element is aligned with the reading column (`.family-related`, 68ch). `server/app.js` calls `installRelated(app, { scope: RELATED_SCOPE, excludeApp: "links" })` before `installSpa`, so the page's `scope` is ignored (`RELATED_SCOPE` is `{sphere: "personal"}`, the importer's rule). Tests: `tests/family-related.test.js`.
+`search_highlights` busca citas por texto, nota o título. Devuelve direcciones exactas y admite `format: "markdown"`. `update_links_batch` etiqueta, archiva, restaura o cambia el estado de lectura de un conjunto de enlaces. `import_links` importa listas de URL y marcadores. `list_links` admite `favorite` antes de paginar.
 
-## Open by URI
+`publish_reading` publica una lectura y sus subrayados bajo las mismas URI que el importador, e informa de qué confirmó la memoria. `file_reading` archiva el texto extraído como documento y devuelve la URI del documento y la de la lectura original.
 
-`faustus-plugin.json` → `x-family.open` (8 patterns): links, digests and documents open `#/link/<id>`; an article passage (`p-<16 hex>-<n>` or `translation:<lang>:p-…`) adds `?paragraph=` (`Reader.jsx` accepts a paragraph id without `version`: the id already carries the start of the text's version), a digest segment `s<n>` adds `?segment=` (`VideoInsight.jsx` opens the transcript on it) and `hoard://links/highlight/<id>` opens `#/highlight/<id>` (`App.jsx` asks `GET /api/highlights/:id` for its link and goes to `#/link/<link>?highlight=<id>`, marked in the highlights list). Layers, sounds, on-screen text and folds open the reader at the top. Tests: `tests/open-uri.test.js` (runs the Hub's own resolver when the Hub repo sits next to this one).
+`GET /api/family/related` toma el título del enlace guardado y consulta la memoria central en la esfera personal, excluyendo Links. El lector conserva la sección común y tramita las aperturas por el Hub.
+
+## Abrir por URI
+
+`x-family.open` resuelve enlaces, documentos y resúmenes hacia el lector. Los localizadores de párrafo y los segmentos `s<n>` abren el lugar correspondiente. `hoard://links/highlight/<id>` selecciona el subrayado. Las direcciones que llegan por el Hub conservan el estado de lectura. Los localizadores de traducción llevan al párrafo de origen. Capas, sonidos, texto en pantalla y plegados llevan a la lectura.

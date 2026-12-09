@@ -17,23 +17,23 @@ It runs as its own Hoard with its own server, port, data folder and MCP bridge. 
 - PDF, DOCX and EPUB links are read as text (paragraphs rebuilt from the PDF layout, running heads dropped). For an arXiv abstract or HTML page, the app uses the paper's PDF when readable and falls back to the saved page's text otherwise.
 - A Chromium browser extension (`extension/`) captures rendered pages, including pages you are signed in to, or open PDF, DOCX or EPUB files. It sends the content to Links and opens the saved link at fold level 2.
 - Reader with adjustable font size, original URL, site, author and reading time; select text to highlight with an optional note.
-- Tags, favourites, archive and read/unread state, with tag counts and site filters.
+- The paginated library filters by site, tag and favourite. Select several links to add tags, change reading state, archive or restore them from the list.
 - Full-text search (SQLite FTS5, with an automatic `LIKE` fallback) over title, description, text, notes, tags and video transcripts.
-- Bulk import from a browser bookmarks export (Netscape HTML) or a list of URLs, deduplicated against the library.
+- Paste a list in the inbox or import a browser bookmarks export (Netscape HTML) in Settings. Existing URLs keep their saved records.
 - Weekly digest of what was saved since a date, grouped by site.
 - "To read today" suggestions from the saved-but-unread, and reading plans that fit complete unread texts into a minute budget. See [docs/READING_PLAN.md](docs/READING_PLAN.md).
-- Highlights can be sent to Hypatia's Hoard as flashcards. The default deck is “Lecturas”.
+- **Highlights** finds quotes and notes across saved readings. Open the exact quote or copy the results page as Markdown. Highlights can still be sent as flashcards.
 
 ### Ask a saved article
 - The reader answers questions about an article through the Hub model, with exact quotes and clickable paragraph anchors; invalid quotes and changed text are reported. Questions and answers are transient. See [docs/ARTICLE_QUESTIONS.md](docs/ARTICLE_QUESTIONS.md).
 
 ### Family links
 
-A `hoard://app/type/id` in the reader's text, in a highlight or in the notes becomes a compact link «app · title» that opens the exact place in the app that owns it. The server relays the opening to the hub with this app's token (`/api/family/open`, `/api/family/open/describe`); the page loads the shared script from `/api/family/uri-links.js`.
+A `hoard://app/type/id` in the reader's text, in a highlight or in the notes becomes a compact link «app · title» that opens the exact place in the app that owns it. The reader can copy the address of the open item or quote. It can also publish the reading and its highlights to central memory or file its extracted text as a document and open the result.
 
 ### Related across the family
-- Under the article questions, the reader shows what the other apps of the family know about the link (paperwork, meeting minutes, study notes, discoveries...), grouped by app, each entry opening the exact place in its app; a link without readable text asks with its title alone. The page sends the title and up to 1500 characters of the reader text to Links' own server, which passes on only the title and a few distinctive words to the family memory. The scope is fixed by the server (personal sphere, Links itself left out) whatever the page sends. Routes: `GET /api/family/related`, `GET /api/family/related/open` and `GET /api/family/related.js` (the shared `<hoard-related>` element, `installRelated` in `server/app.js`). A slow or absent memory gives a quiet note with a retry button.
-- Open by URI: the manifest declares `x-family.open`, so the hub opens every Links URI of the family memory in the reader, and a passage on its place: an article paragraph or its translation (`#/link/<id>?paragraph=<p-id>`), a transcript segment (`?segment=<n>`) and a highlight (`#/highlight/<id>`, which finds its link through `GET /api/highlights/:id` and marks it).
+- The reader ends with results from other apps, grouped by source. The shortcut next to the title jumps to the section and shows the count when results arrive. The server queries central memory with the saved title in the personal sphere and excludes Links. The section keeps looking while the memory is slow and offers a retry when it fails.
+- Family addresses open the reader, paragraph, transcript segment or highlight. Opening through the family keeps the reading state. The reader identifies the destination when it has a heading, paragraph or quote to focus.
 
 ### Fold and translate
 - **Plegar** reads saved extractions at five levels with a slider or the keys 1–5, + and −. The levels are full text, literal key sentences, the key idea of each section and why it matters, one line per section, and a map of themes. The Hub model generates levels 3–5 on request and the app keeps them by text version and language. The extracts link to the saved passage and the original page. The theme map opens the sections it covers. The notes stay attached to their passages. The fold is available as JSON through the API. See [docs/FOLD.md](docs/FOLD.md).

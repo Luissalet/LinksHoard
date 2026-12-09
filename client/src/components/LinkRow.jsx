@@ -11,9 +11,10 @@ export function FetchBadge({ status }) {
   return null;
 }
 
-export default function LinkRow({ link, selected, onOpen, onToggleRead, onToggleArchive, onToggleFavorite, onSelect }) {
+export default function LinkRow({ link, selected, onOpen, onToggleRead, onToggleArchive, onToggleFavorite, onSelect, checked, onCheck }) {
   return (
     <li className={`link-row ${selected ? "bg-[var(--soft)]" : ""}`} data-link-id={link.id} data-link-title={link.title || link.url} data-selected={selected ? "true" : undefined}>
+      {onCheck && <input className="mt-2 shrink-0" type="checkbox" checked={checked} onChange={(event) => onCheck(link.id, event.target.checked)} aria-label={link.title || link.url} />}
       <button type="button" className="mt-1 shrink-0" aria-label={link.read_at ? "Marcar sin leer" : "Marcar leído"} onClick={() => onToggleRead(link)}>
         <SiteChip site={link.site} />
       </button>

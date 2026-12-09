@@ -183,6 +183,10 @@ export const TOOLS = [
       return answerSearch({ q, limit, offset, local, shape: present });
     }),
 
+  tool("update_links_batch",
+    "Organize several saved links together by ID: add tags, archive or restore them, or set their reading state. Returns updated and missing IDs.\nSinónimos: organizar enlaces, archivar en lote, etiquetar varios",
+    links.batchInput, { idempotentHint: true }, links.updateLinkBatch),
+
   tool("search_highlights",
     "Find saved quotes across the library by text, note or source title, newest first. Each result includes its exact family address. Leave q blank to browse all quotes.\nSinónimos: subrayados, citas guardadas, buscar notas de lectura",
     highlights.highlightSearchInput, RO, highlights.searchHighlights),

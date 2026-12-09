@@ -4,6 +4,7 @@ import { useApp } from "../App.jsx";
 import { Page, Empty, useAction } from "./ui.jsx";
 import SaveBox from "./SaveBox.jsx";
 import LinkRow from "./LinkRow.jsx";
+import BatchActions from "./BatchActions.jsx";
 import { useCopilotRefresh } from "../useCopilotRefresh.js";
 
 function useQueryParam(name) {
@@ -33,6 +34,15 @@ export default function LinkList({ title, description, state, showSave = false, 
   useEffect(() => { setSite(siteParam); }, [siteParam]);
   const [sites, setSites] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
+  const [batch, setBatch] = useState(null);
+  useEffect(() => { setBatch(null); }, [q, site, state, tagParam]);
+
+  const checkLink = (id, checked) => setBatch((previous) => {
+    const next = new Set(previous);
+    if (checked) next.add(id);
+    else next.delete(id);
+    return next;
+  });
   const [run] = useAction(notify);
   const listRef = useRef(null);
 
@@ -72,7 +82,7 @@ export default function LinkList({ title, description, state, showSave = false, 
   useEffect(() => {
     function onKey(e) {
       if (!items?.length) return;
-      if (["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+      if (e.target.closest?.("input, textarea, select, button, a, [contenteditable]")) return;
       const idx = items.findIndex((l) => l.id === selectedId);
       if (e.key === "j") { e.preventDefault(); setSelectedId(items[Math.min(items.length - 1, idx + 1)]?.id); }
       else if (e.key === "k") { e.preventDefault(); setSelectedId(items[Math.max(0, idx - 1)]?.id); }
@@ -106,6 +116,11 @@ export default function LinkList({ title, description, state, showSave = false, 
           <a href="#/todo" className="btn-link">Quitar filtro</a>
         </div>
       )}
+      {!!items?.length && <BatchActions
+        state={state} selected={batch} visible={items}
+        onStart={() => setBatch(new Set())} onCancel={() => setBatch(null)}
+        onAll={() => setBatch(new Set(items.map((link) => link.id)))}
+        onApplied={() => { setBatch(null); load(); refresh(); }} />}
       {items === null ? (
         <p className="help">Cargando…</p>
       ) : items.length === 0 ? (
@@ -119,6 +134,7 @@ export default function LinkList({ title, description, state, showSave = false, 
               selected={link.id === selectedId}
               onOpen={open}
               onSelect={setSelectedId}
+              checked={batch?.has(link.id) || false} onCheck={batch ? checkLink : null}
               onToggleRead={toggleRead}
               onToggleArchive={toggleArchive}
               onToggleFavorite={toggleFavorite}

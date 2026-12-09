@@ -27,6 +27,7 @@ export const api = {
     translate: (id, data) => request("POST", `/api/links/${id}/translate`, data),
     translations: (id) => request("GET", `/api/links/${id}/translations`),
     create: (data) => request("POST", "/api/links", data),
+    batch: (data) => request("POST", "/api/links/batch", data),
     update: (id, data) => request("PATCH", `/api/links/${id}`, data),
     remove: (id) => request("DELETE", `/api/links/${id}`),
     read: (id) => request("POST", `/api/links/${id}/read`),

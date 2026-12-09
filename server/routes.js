@@ -83,6 +83,8 @@ export function installRoutes(app, { version, dataDirConfigured }) {
     try { res.json(await askLink(req.params.id, req.body || {})); } catch (e) { next(e); }
   });
 
+  app.post("/api/links/batch", (req, res) => res.json(links.updateLinkBatch(req.body || {})));
+
   app.post("/api/links", (req, res) => {
     const { link, existing } = links.createLink(req.body || {});
     if (!existing) enqueueFetch(link.id, link.url);

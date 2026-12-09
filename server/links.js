@@ -150,6 +150,28 @@ export function setFavorite(id, favorite) {
   return getLink(id);
 }
 
+export const batchInput = z.object({
+  ids: z.array(z.string()),
+  read: z.boolean().optional(),
+  archived: z.boolean().optional(),
+  tags_add: tagsField.optional(),
+});
+
+export function updateLinkBatch(input) {
+  const { ids, read, ...patch } = batchInput.parse(input);
+  const updated = [];
+  const missing = [];
+  transaction(() => {
+    for (const id of new Set(ids)) {
+      const link = Object.keys(patch).length ? updateLink(id, patch) : getLink(id);
+      if (!link) { missing.push(id); continue; }
+      if (read !== undefined) markRead(id, read);
+      updated.push(id);
+    }
+  });
+  return { updated, missing };
+}
+
 export function markFetchPending(id) {
   db().prepare("UPDATE links SET fetch_status = 'pending', fetch_error = '' WHERE id = ?").run(id);
   return getLink(id);

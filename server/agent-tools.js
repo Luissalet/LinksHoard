@@ -154,7 +154,7 @@ export const TOOLS = [
     }),
 
   tool("import_links",
-    "Save a list of URLs or bookmark HTML into the library and fetch their text in the background. Repeated URLs keep their existing records.\nSinónimos: guardar varios enlaces, importar marcadores",
+    "Import a list of URLs or bookmark HTML.\nLinks are fetched in the background and repeated URLs keep their records.\nSinónimos: guardar varios enlaces, importar marcadores",
     importInput, { idempotentHint: true },
     (input) => {
       const result = runImport(input);
@@ -196,20 +196,20 @@ export const TOOLS = [
     }),
 
   tool("update_links_batch",
-    "Organize several saved links together by ID: add tags, archive or restore them, or set their reading state. Returns updated and missing IDs.\nSinónimos: organizar enlaces, archivar en lote, etiquetar varios",
+    "Organize several saved links by ID.\nAdd tags, archive or restore links, or set their reading state. Returns updated and missing IDs.\nSinónimos: organizar enlaces, archivar en lote, etiquetar varios",
     links.batchInput, { idempotentHint: true }, links.updateLinkBatch),
 
   tool("search_highlights",
-    "Find saved quotes across the library by text, note or source title, newest first. Each result includes its exact family address. Leave q blank to browse all quotes. Use format markdown to export them.\nSinónimos: subrayados, citas guardadas, buscar notas de lectura",
+    "Find saved quotes by text, note or source title.\nResults carry exact family addresses. Leave q blank to browse all quotes or use format markdown to export them.\nSinónimos: subrayados, citas guardadas, buscar notas de lectura",
     highlights.highlightSearchInput, RO, highlights.searchHighlights),
 
   tool("file_reading",
-    "Create a document from a saved reading and return its exact family address. Uses the extracted text and links back to the original reading.\nSinónimos: archivar el artículo como documento, enviar lectura a documentos",
+    "File a saved reading as a document.\nReturns the exact document address. The filed document contains the extracted text and a link to the reading.\nSinónimos: archivar el artículo como documento, enviar lectura a documentos",
     z.object({ id: z.string().optional(), url: z.string().optional() }), { idempotentHint: true },
     (input) => fileReading(resolveLinkOrFail(input))),
 
   tool("publish_reading",
-    "Publish a saved link and its highlights to central memory under their original exact family addresses. Reports confirmed and queued items.\nSinónimos: publicar lectura, guardar en la memoria central",
+    "Publish a saved link and its highlights to central memory.\nReuses the original family addresses and reports confirmed and queued items.\nSinónimos: publicar lectura, guardar en la memoria central",
     z.object({ id: z.string().optional(), url: z.string().optional() }), {},
     (input) => publishReading(resolveLinkOrFail(input).id)),
 

@@ -300,7 +300,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     const text = result.ok
       ? (en ? `Published to central memory: ${count}.` : `Publicados en la memoria central: ${count}.`)
       : result.queued
-        ? (en ? `Published: ${count}. One item will be retried.` : `Publicados: ${count}. Hay un elemento pendiente de reintento.`)
+        ? (en ? `Published: ${count}. One item is queued for retry.` : `Publicados: ${count}. Hay un elemento pendiente de reintento.`)
         : (en ? `Published: ${count}. Central memory could not save everything.` : `Publicados: ${count}. La memoria central no ha podido guardarlo todo.`);
     notify({ kind: result.ok ? "ok" : "error", text });
   };

@@ -7,6 +7,7 @@ import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
 import { importInput, runImport } from "./imports.js";
+import { publishReading } from "./reading-memory.js";
 import { importTranscript } from "./transcript.js";
 import * as watches from "./watches.js";
 import * as media from "./media.js";
@@ -199,6 +200,11 @@ export const TOOLS = [
   tool("search_highlights",
     "Find saved quotes across the library by text, note or source title, newest first. Each result includes its exact family address. Leave q blank to browse all quotes.\nSinónimos: subrayados, citas guardadas, buscar notas de lectura",
     highlights.highlightSearchInput, RO, highlights.searchHighlights),
+
+  tool("publish_reading",
+    "Publish a saved link and its highlights to central memory under their original exact family addresses. Reports confirmed and queued items.\nSinónimos: publicar lectura, guardar en la memoria central",
+    z.object({ id: z.string().optional(), url: z.string().optional() }), {},
+    (input) => publishReading(resolveLinkOrFail(input).id)),
 
   tool("read_link",
     "Read a saved link's extracted text, paginated; summarize only from it.\nRead a saved link's extracted text, paginated by characters (max_chars, default 4000; offset to page further). Identify by id or url. Returns title, byline, site, the text slice, whether more remains, and highlights. Summarize only from this text, never from the title alone.\nSinónimos: leer artículo, texto del enlace, qué dice, contenido del artículo, léeme esto",

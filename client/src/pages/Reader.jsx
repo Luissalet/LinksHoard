@@ -252,6 +252,19 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
       window.location.hash = "#/descargas";
     }
   };
+  const en = document.documentElement.lang.startsWith("en");
+  const publish = async () => {
+    const result = await run(() => api.links.publish(linkId));
+    if (!result) return;
+    const count = result.published.length;
+    const text = result.ok
+      ? (en ? `Published to central memory: ${count}.` : `Publicados en la memoria central: ${count}.`)
+      : result.queued
+        ? (en ? `Published: ${count}. One item will be retried.` : `Publicados: ${count}. Hay un elemento pendiente de reintento.`)
+        : (en ? `Published: ${count}. Central memory could not save everything.` : `Publicados: ${count}. La memoria central no ha podido guardarlo todo.`);
+    notify({ kind: result.ok ? "ok" : "error", text });
+  };
+
   const refetch = async () => {
     await run(() => api.links.refetch(linkId), "Volviendo a descargar…");
     load();
@@ -274,6 +287,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           <button type="button" className="btn btn-sm" onClick={toggleArchive} disabled={busy}>{link.archived ? "Desarchivar" : "Archivar"}</button>
           {(link.kind === "video" || link.kind === "audio" || isMediaUrl(link.url)) && <button type="button" className="btn btn-sm" onClick={download} disabled={busy}>⬇ Descargar</button>}
           {link.fetch_status === "failed" && <button type="button" className="btn btn-sm" onClick={refetch} disabled={busy}>Reintentar descarga</button>}
+          <button type="button" className="btn btn-sm" onClick={publish} disabled={busy}>
+            {en ? "Publish to central memory" : "Publicar en la memoria central"}
+          </button>
           <div className="ml-auto flex items-center gap-1">
             <span className="help text-[11px]">Tamaño de letra</span>
             {FONT_SIZES.map((size, i) => (

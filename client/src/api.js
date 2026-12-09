@@ -21,6 +21,7 @@ export const api = {
   links: {
     list: (filter) => request("GET", `/api/links${qs(filter)}`),
     get: (id) => request("GET", `/api/links/${id}`),
+    publish: (id) => request("POST", `/api/links/${id}/publish`),
     ask: (id, data) => request("POST", `/api/links/${id}/ask`, data),
     fold: (id, lang = "es") => request("GET", `/api/links/${id}/fold?lang=${encodeURIComponent(lang)}`),
     foldStart: (id, data) => request("POST", `/api/links/${id}/fold`, data),

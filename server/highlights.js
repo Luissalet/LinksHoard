@@ -16,6 +16,30 @@ export function listHighlights(linkId) {
   return db().prepare("SELECT * FROM highlights WHERE link_id = ? ORDER BY created_at").all(linkId);
 }
 
+export const highlightSearchInput = z.object({
+  q: z.string().trim().default(""),
+  limit: z.coerce.number().int().min(1).max(200).default(30),
+  cursor: z.coerce.number().int().min(0).default(0),
+});
+
+export function searchHighlights(input = {}) {
+  const { q, limit, cursor } = highlightSearchInput.parse(input);
+  const from = `FROM highlights h JOIN links l ON l.id = h.link_id`;
+  const filter = q ? `WHERE instr(lower(h.text), lower(?)) > 0
+    OR instr(lower(h.note), lower(?)) > 0 OR instr(lower(l.title), lower(?)) > 0` : "";
+  const args = q ? [q, q, q] : [];
+  const { total } = db().prepare(`SELECT count(*) AS total ${from} ${filter}`).get(...args);
+  const items = db().prepare(`
+    SELECT h.id, h.link_id, h.text, h.note, h.created_at, l.url,
+      coalesce(nullif(l.title, ''), l.url) AS title
+    ${from} ${filter} ORDER BY h.created_at DESC, h.rowid DESC LIMIT ? OFFSET ?
+  `).all(...args, limit, cursor).map((highlight) => ({
+    ...highlight,
+    uri: `hoard://links/highlight/${highlight.id}`,
+  }));
+  return { items, total, next_cursor: cursor + limit < total ? cursor + limit : null };
+}
+
 export function getHighlight(id) {
   return row(db().prepare("SELECT * FROM highlights WHERE id = ?").get(id));
 }

@@ -183,6 +183,10 @@ export const TOOLS = [
       return answerSearch({ q, limit, offset, local, shape: present });
     }),
 
+  tool("search_highlights",
+    "Find saved quotes across the library by text, note or source title, newest first. Each result includes its exact family address. Leave q blank to browse all quotes.\nSinónimos: subrayados, citas guardadas, buscar notas de lectura",
+    highlights.highlightSearchInput, RO, highlights.searchHighlights),
+
   tool("read_link",
     "Read a saved link's extracted text, paginated; summarize only from it.\nRead a saved link's extracted text, paginated by characters (max_chars, default 4000; offset to page further). Identify by id or url. Returns title, byline, site, the text slice, whether more remains, and highlights. Summarize only from this text, never from the title alone.\nSinónimos: leer artículo, texto del enlace, qué dice, contenido del artículo, léeme esto",
     z.object({

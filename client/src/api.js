@@ -57,6 +57,7 @@ export const api = {
     read: (url) => request("POST", "/api/posts/read", { url }),
   },
   highlights: {
+    search: (filter) => request("GET", `/api/highlights${qs(filter)}`),
     list: (linkId) => request("GET", `/api/links/${linkId}/highlights`),
     create: (linkId, data) => request("POST", `/api/links/${linkId}/highlights`, data),
     update: (id, data) => request("PATCH", `/api/highlights/${id}`, data),

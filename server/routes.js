@@ -151,6 +151,7 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   });
 
   // Highlights
+  app.get("/api/highlights", (req, res) => res.json(highlights.searchHighlights(req.query)));
   app.get("/api/links/:id/highlights", (req, res) => {
     if (!links.getLink(req.params.id)) return notFound(res);
     res.json(highlights.listHighlights(req.params.id));

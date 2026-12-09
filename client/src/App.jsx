@@ -7,6 +7,7 @@ import Todo from "./pages/Todo.jsx";
 import Archivados from "./pages/Archivados.jsx";
 import Favoritos from "./pages/Favoritos.jsx";
 import Reader from "./pages/Reader.jsx";
+import Highlights from "./pages/Highlights.jsx";
 import Ajustes from "./pages/Ajustes.jsx";
 import Vigia from "./pages/Vigia.jsx";
 import Descargas from "./pages/Descargas.jsx";
@@ -21,6 +22,7 @@ const PAGES = [
   { path: "todo", label: "Todo", icon: "M4 6h16M4 12h16M4 18h16", component: Todo },
   { path: "archivados", label: "Archivados", icon: "M3 5h18v4H3zM5 9v10h14V9M10 13h4", component: Archivados },
   { path: "favoritos", label: "Favoritos", icon: "M12 4l2.5 5.5L20 10l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z", component: Favoritos },
+  { path: "subrayados", label: "Subrayados", labelEn: "Highlights", icon: "M5 18h14M5 14l9-9 4 4-9 9H5z", component: Highlights },
   { path: "vigia", label: "Vigía", icon: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z", component: Vigia },
   { path: "descargas", label: "Descargas", icon: "M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14", component: Descargas },
   { path: "escuchar", label: "Escuchar", icon: "M4 14v-2a8 8 0 0116 0v2M4 14h3v6H5a1 1 0 01-1-1zM20 14h-3v6h2a1 1 0 001-1z", component: Escuchar },
@@ -121,7 +123,7 @@ export default function App() {
             {PAGES.map((p) => (
               <a key={p.path} href={`#/${p.path}`} className="nav-link shrink-0 text-[13px]" aria-current={p.path === activePath ? "page" : undefined}>
                 <Icon d={p.icon} />
-                {p.label}
+                {document.documentElement.lang.startsWith("en") ? p.labelEn || p.label : p.label}
                 {p.path === "bandeja" && state?.stats?.unread > 0 && <span className="help ml-auto text-[11px]">{state.stats.unread}</span>}
               </a>
             ))}

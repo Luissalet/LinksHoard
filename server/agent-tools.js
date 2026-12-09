@@ -200,7 +200,7 @@ export const TOOLS = [
     links.batchInput, { idempotentHint: true }, links.updateLinkBatch),
 
   tool("search_highlights",
-    "Find saved quotes across the library by text, note or source title, newest first. Each result includes its exact family address. Leave q blank to browse all quotes.\nSinónimos: subrayados, citas guardadas, buscar notas de lectura",
+    "Find saved quotes across the library by text, note or source title, newest first. Each result includes its exact family address. Leave q blank to browse all quotes. Use format markdown to export them.\nSinónimos: subrayados, citas guardadas, buscar notas de lectura",
     highlights.highlightSearchInput, RO, highlights.searchHighlights),
 
   tool("file_reading",

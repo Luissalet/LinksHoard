@@ -1,9 +1,12 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { Empty, Page } from "../components/ui.jsx";
+import { useApp } from "../App.jsx";
+import { Empty, Page, useAction } from "../components/ui.jsx";
 
 export default function Highlights() {
   const en = document.documentElement.lang.startsWith("en");
+  const { notify } = useApp();
+  const [run, copying] = useAction(notify);
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
   const [attempt, setAttempt] = useState(0);
@@ -23,9 +26,17 @@ export default function Highlights() {
 
   const loading = () => { setResult(null); setFailed(false); };
   const page = (offset) => { loading(); setCursor(offset); };
+  const copy = () => run(async () => {
+    const { items } = await api.highlights.search({ q, cursor, format: "markdown" });
+    await navigator.clipboard.writeText(items.map((item) => item.markdown).join("\n\n"));
+  }, en ? "Highlights copied." : "Subrayados copiados.");
   const label = en ? "Search highlights" : "Buscar subrayados";
   return (
-    <Page title={en ? "Highlights" : "Subrayados"}>
+    <Page title={en ? "Highlights" : "Subrayados"} actions={result?.items.length ? (
+      <button className="btn" type="button" disabled={copying} onClick={copy}>
+        {en ? "Copy page as Markdown" : "Copiar página en Markdown"}
+      </button>
+    ) : null}>
       <label className="mb-4 block max-w-xl">
         <span className="label">{label}</span>
         <input className="field" type="search" value={q}

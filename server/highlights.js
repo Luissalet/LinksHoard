@@ -18,12 +18,13 @@ export function listHighlights(linkId) {
 
 export const highlightSearchInput = z.object({
   q: z.string().trim().default(""),
+  format: z.enum(["items", "markdown"]).default("items"),
   limit: z.coerce.number().int().min(1).max(200).default(30),
   cursor: z.coerce.number().int().min(0).default(0),
 });
 
 export function searchHighlights(input = {}) {
-  const { q, limit, cursor } = highlightSearchInput.parse(input);
+  const { q, limit, cursor, format } = highlightSearchInput.parse(input);
   const from = `FROM highlights h JOIN links l ON l.id = h.link_id`;
   const filter = q ? `WHERE instr(lower(h.text), lower(?)) > 0
     OR instr(lower(h.note), lower(?)) > 0 OR instr(lower(l.title), lower(?)) > 0` : "";
@@ -37,7 +38,18 @@ export function searchHighlights(input = {}) {
     ...highlight,
     uri: `hoard://links/highlight/${highlight.id}`,
   }));
-  return { items, total, next_cursor: cursor + limit < total ? cursor + limit : null };
+  return {
+    items: format === "markdown" ? items.map(toMarkdown) : items,
+    total,
+    next_cursor: cursor + limit < total ? cursor + limit : null,
+  };
+}
+
+function toMarkdown(item) {
+  const title = item.title.replace(/\s+/g, " ").trim();
+  const quotation = item.text.split(/\r?\n/).map((line) => `> ${line}`).join("\n");
+  const markdown = [`### ${title}`, quotation, item.note, `<${item.uri}>`].filter(Boolean).join("\n\n");
+  return { id: item.id, uri: item.uri, markdown };
 }
 
 export function getHighlight(id) {

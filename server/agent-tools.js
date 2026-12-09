@@ -8,6 +8,7 @@ import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
 import { importInput, runImport } from "./imports.js";
 import { publishReading } from "./reading-memory.js";
+import { fileReading } from "./reading-document.js";
 import { importTranscript } from "./transcript.js";
 import * as watches from "./watches.js";
 import * as media from "./media.js";
@@ -200,6 +201,11 @@ export const TOOLS = [
   tool("search_highlights",
     "Find saved quotes across the library by text, note or source title, newest first. Each result includes its exact family address. Leave q blank to browse all quotes.\nSinónimos: subrayados, citas guardadas, buscar notas de lectura",
     highlights.highlightSearchInput, RO, highlights.searchHighlights),
+
+  tool("file_reading",
+    "Create a document from a saved reading and return its exact family address. Uses the extracted text and links back to the original reading.\nSinónimos: archivar el artículo como documento, enviar lectura a documentos",
+    z.object({ id: z.string().optional(), url: z.string().optional() }), { idempotentHint: true },
+    (input) => fileReading(resolveLinkOrFail(input))),
 
   tool("publish_reading",
     "Publish a saved link and its highlights to central memory under their original exact family addresses. Reports confirmed and queued items.\nSinónimos: publicar lectura, guardar en la memoria central",

@@ -16,6 +16,7 @@ import { videoSummary } from "./videoinsight.js";
 import { articleSource } from "./article-source.js";
 import { askLink } from "./article-questions.js";
 import { publishReading } from "./reading-memory.js";
+import { fileReading } from "./reading-document.js";
 import { resurface, resurfaceSettings, setResurfaceSettings } from "./resurface.js";
 import { digestBusy } from "./videodigest.js";
 import * as knowledge from "./mopple-read.js"; // the knowledge flag and its status block
@@ -78,6 +79,14 @@ export function installRoutes(app, { version, dataDirConfigured }) {
     const link = links.getLink(req.params.id);
     if (!link) return notFound(res);
     res.json({ ...link, article_source: articleSource(link), highlights: highlights.listHighlights(link.id), video: videoSummary(link.id) });
+  });
+
+  app.post("/api/links/:id/document", async (req, res, next) => {
+    try {
+      const link = links.getLink(req.params.id);
+      if (!link) return notFound(res);
+      res.json(await fileReading(link));
+    } catch (error) { next(error); }
   });
 
   app.post("/api/links/:id/publish", async (req, res, next) => {

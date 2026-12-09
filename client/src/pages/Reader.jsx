@@ -67,6 +67,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   const [link, setLink] = useState(null);
   const [failure, setFailure] = useState(null);
   const [arrival, setArrival] = useState("");
+  const [documentResult, setDocumentResult] = useState(null);
   const heading = useRef(null);
   const [highlights, setHighlights] = useState([]);
   const [fontIdx, setFontIdx] = useState(1);
@@ -281,6 +282,16 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     }
   };
   const en = document.documentElement.lang.startsWith("en");
+  const sendDocument = async () => {
+    const out = await run(() => api.links.fileDocument(linkId));
+    if (!out) return;
+    if (!out.ok) {
+      notify({ kind: "error", text: en ? "Could not file this reading as a document." : "No se ha podido guardar la lectura como documento." });
+      return;
+    }
+    setDocumentResult(out);
+  };
+
   const publish = async () => {
     const result = await run(() => api.links.publish(linkId));
     if (!result) return;
@@ -331,6 +342,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           <button type="button" className="btn btn-sm" onClick={publish} disabled={busy}>
             {en ? "Publish to central memory" : "Publicar en la memoria central"}
           </button>
+          {link.content_text && <button type="button" className="btn btn-sm" onClick={sendDocument} disabled={busy}>
+            {en ? "File as document" : "Guardar como documento"}
+          </button>}
           <div className="ml-auto flex items-center gap-1">
             <span className="help text-[11px]">Tamaño de letra</span>
             {FONT_SIZES.map((size, i) => (
@@ -338,6 +352,12 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
             ))}
           </div>
         </div>
+        {documentResult && <FamilyLinks className="help mt-2" role="status" key={documentResult.uri}>
+          {documentResult.created
+            ? (en ? "Document saved. " : "Documento guardado. ")
+            : (en ? "This document was already filed. " : "Este documento ya estaba guardado. ")}
+          {documentResult.uri}
+        </FamilyLinks>}
       </header>
 
       {link.fetch_status !== "pending" && <ListenPanel key={`listen:${linkId}:${link.fetched_at || ""}`} linkId={linkId} notify={notify} />}

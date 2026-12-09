@@ -91,7 +91,7 @@ test("a slow related response uses the stored title and still reaches the final 
   assert.ok(questions > 0 && panel > questions);
   assert.ok(panel > reader.indexOf('data-testid="notes-links"'));
   const component = fs.readFileSync(new URL("../client/src/components/FamilyRelated.jsx", import.meta.url), "utf8");
-  assert.match(component, /<hoard-related uri=\{`hoard:\/\/links\/link\/\$\{encodeURIComponent\(linkId\)\}`\}/);
+  assert.match(component, /<hoard-related ref=\{panel\} uri=\{`hoard:\/\/links\/link\/\$\{encodeURIComponent\(linkId\)\}`\}/);
   assert.match(component, /"related\.js"/);
   assert.doesNotMatch(component, /scope=/);           // the scope is the server's
 });

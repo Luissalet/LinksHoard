@@ -17,7 +17,7 @@ import { articleSource } from "./article-source.js";
 import { askLink } from "./article-questions.js";
 import { resurface, resurfaceSettings, setResurfaceSettings } from "./resurface.js";
 import { digestBusy } from "./videodigest.js";
-import * as knowledge from "./mopple-shadow.js";
+import * as knowledge from "./mopple-read.js"; // the knowledge flag and its status block
 
 const notFound = (res) => res.status(404).json({ error: "No existe." });
 

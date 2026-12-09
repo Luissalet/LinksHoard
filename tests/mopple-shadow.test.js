@@ -69,6 +69,7 @@ test("shadow answers exactly like local and records one comparison", async () =>
   assert.equal(row.error, "");
   const sum = shadow.summary();
   assert.deepEqual([sum.backend, sum.effective, sum.comparisons, sum.mean_overlap, sum.errors, sum.mopple_reachable, sum.dropped], ["shadow", "shadow", 1, 0.6667, 0, true, 0]);
+  assert.equal(sum.mean_local_recall, 0.6667); // two of the three local hits
 });
 
 test("Mopple throwing, failing or hanging never changes or delays the answer, and is recorded", async () => {
@@ -150,8 +151,8 @@ test("the flag is validated, defaults to local and is reported by /api/health an
   assert.equal(getSetting("knowledge.backend"), "local");
   let r = await s.call("POST", "/api/settings", { knowledge: { backend: "mopple" } });
   assert.equal(r.status, 200);
-  assert.deepEqual([r.body.knowledge.backend, r.body.knowledge.effective], ["mopple", "shadow"]);
-  assert.match(r.body.knowledge.note, /behaves as shadow/);
+  assert.deepEqual([r.body.knowledge.backend, r.body.knowledge.effective], ["mopple", "mopple"]);
+  assert.match(r.body.knowledge.note, /answered by Mopple/);
   r = await s.call("POST", "/api/settings", { knowledge: { backend: "shadow" } });
   assert.equal(r.body.knowledge.effective, "shadow");
   assert.equal((await s.call("GET", "/api/health")).body.knowledge.backend, "shadow");

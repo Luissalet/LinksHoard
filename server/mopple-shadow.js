@@ -1,8 +1,8 @@
 // Shadow comparison of search_links against Mopple's Hoard (the family's central memory).
 //
 // `knowledge.backend` is `local` (default: nothing here runs: one setting read per search, no timer, no network, no file), `shadow` (the local
-// answer is returned unchanged and the same question is asked to Mopple in a background worker, only to compare) or `mopple` (not built yet:
-// it behaves as `shadow`). The comparison log holds ids, counts and timings only, never titles, URLs or text.
+// answer is returned unchanged and the same question is asked to Mopple in a background worker, only to compare) or `mopple` (Mopple answers:
+// see mopple-read.js; no comparison runs). The comparison log holds ids, counts and timings only, never titles, URLs or text.
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
@@ -33,8 +33,22 @@ export function linkIdOf(uri) {
   return (ITEM_URI.exec(uri) || DOCUMENT_URI.exec(uri))?.[1] ?? null;
 }
 
-/** What actually answers and is compared: `mopple` is not built, so it shadows. */
-export const effective = (backend) => (backend === "mopple" ? "shadow" : BACKENDS.includes(backend) ? backend : "local");
+/** Link ids for Mopple hit URIs, in first-seen order without repeats, and the Links URIs that map to no link (capped at 50).
+ * Another app's items are ignored. A link, its digest and both documents all count as the link they belong to. */
+export function resolve(uris) {
+  const ids = [];
+  const unmapped = [];
+  for (const uri of uris) {
+    if (typeof uri !== "string" || !uri.startsWith(APP_PREFIX)) continue; // another app's knowledge
+    const id = linkIdOf(uri);
+    if (id === null) { if (unmapped.length < 50 && !unmapped.includes(uri)) unmapped.push(uri.slice(0, 200)); }
+    else if (!ids.includes(id)) ids.push(id);
+  }
+  return { ids, unmapped };
+}
+
+/** What actually answers: `local`, `shadow` (local answers, Mopple compared) or `mopple`. Anything unknown reads as `local`. */
+export const effective = (backend) => (BACKENDS.includes(backend) ? backend : "local");
 
 /** First 12 hex chars of the SHA-256 of the stripped, lower-cased query (UTF-8) and its length in characters. The text itself is never stored. */
 export function queryFingerprint(query) {
@@ -64,7 +78,7 @@ async function defaultRecall(query, limit, timeoutMs) {
   return res.ok ? { ok: true, result: res.data } : { ok: false, kind: res.kind, error: res.error };
 }
 
-function hitsOf(envelope) {
+export function hitsOf(envelope) {
   const data = envelope?.result;
   const hits = Array.isArray(data) ? data : data?.hits;
   return Array.isArray(hits) ? hits.filter((h) => h && typeof h === "object") : [];
@@ -87,7 +101,7 @@ export class Shadow {
     this.pending = [];
     this.running = false;
     this.lines = null;
-    this.stats = { comparisons: 0, overlapSum: 0, overlapN: 0, errors: 0, dropped: 0, lastError: "", reachable: null };
+    this.stats = { comparisons: 0, overlapSum: 0, overlapN: 0, recallSum: 0, recallN: 0, errors: 0, dropped: 0, lastError: "", reachable: null };
   }
 
   /** Queue one comparison. Never blocks, never throws; false when the queue is full (counted as dropped). */
@@ -128,18 +142,13 @@ export class Shadow {
     }
     const moppleMs = Math.round((performance.now() - started) * 10) / 10;
     let mopple = [];
-    const unmapped = [];
+    let unmapped = [];
     if (!envelope || typeof envelope !== "object") error = "bad_envelope";
     else if (!envelope.ok) error = String(envelope.kind || envelope.error || "error").slice(0, 120);
     else {
-      for (const hit of hitsOf(envelope)) {
-        const uri = hit.uri;
-        if (typeof uri !== "string" || !uri.startsWith(APP_PREFIX)) continue; // another app's knowledge
-        const id = linkIdOf(uri);
-        if (id === null) { if (unmapped.length < 50 && !unmapped.includes(uri)) unmapped.push(uri.slice(0, 200)); }
-        else if (!mopple.includes(id)) mopple.push(id);
-      }
-      mopple = mopple.slice(0, job.k);
+      const found = resolve(hitsOf(envelope).map((hit) => hit.uri));
+      mopple = found.ids.slice(0, job.k);
+      unmapped = found.unmapped;
     }
     let overlap = null;
     if (!error) {
@@ -155,7 +164,12 @@ export class Shadow {
     this.stats.comparisons++;
     this.stats.reachable = !error;
     if (error) { this.stats.errors++; this.stats.lastError = error; }
-    else { this.stats.overlapSum += overlap; this.stats.overlapN++; }
+    else {
+      this.stats.overlapSum += overlap;
+      this.stats.overlapN++;
+      // share of the local page Mopple also found (the overlap is capped by the longer list, this one is not)
+      if (job.local.length) { this.stats.recallSum += job.local.filter((id) => mopple.includes(id)).length / job.local.length; this.stats.recallN++; }
+    }
   }
 
   fail(message) {
@@ -183,6 +197,7 @@ export class Shadow {
   summary(backend) {
     const s = this.stats;
     return { backend, effective: effective(backend), comparisons: s.comparisons, mean_overlap: s.overlapN ? Math.round((s.overlapSum / s.overlapN) * 10000) / 10000 : null,
+      mean_local_recall: s.recallN ? Math.round((s.recallSum / s.recallN) * 10000) / 10000 : null,
       errors: s.errors, last_error: s.lastError, mopple_reachable: s.reachable, dropped: s.dropped };
   }
 }
@@ -204,13 +219,16 @@ export function observeSearch({ query, ids, limit, localMs, filtered = false }) 
   } catch { return false; }
 }
 
-/** The `knowledge` block of the status: the flag, what answers, and what the comparisons found so far. */
+/** The shadow's part of the `knowledge` block: the flag, what answers, and what the comparisons found so far (mopple-read.js adds the rest). */
 export function summary() {
   const backend = getBackend();
   const base = current && current.dir === dataDir() ? current.summary(backend)
-    : { backend, effective: effective(backend), comparisons: 0, mean_overlap: null, errors: 0, last_error: "", mopple_reachable: null, dropped: 0 };
-  return backend === "mopple" ? { ...base, note: "mopple answers are not built yet: behaves as shadow (local answers)" } : base;
+    : { backend, effective: effective(backend), comparisons: 0, mean_overlap: null, mean_local_recall: null, errors: 0, last_error: "", mopple_reachable: null, dropped: 0 };
+  return backend === "mopple" ? { ...base, note: "searches are answered by Mopple and hydrated locally; local answers on error, timeout or empty" } : base;
 }
+
+/** The Mopple call in use: the tests' replacement when one is configured, else the real one (shared by the shadow and mopple-read.js). */
+export const recallFor = () => override?.recall || defaultRecall;
 
 /** Tests: replace the Mopple call (and the limits) of the next shadow, or forget the current one. */
 export function configureForTests(options = null) {

@@ -27,6 +27,7 @@ import { mapSite } from "./sitemap.js";
 import { mapInput, crawlInput, startCrawl, getCrawl, listCrawls, cancelCrawl, resumeCrawl, deleteCrawl } from "./sitecrawl.js";
 import * as listen from "./listen.js";
 import { observeSearch } from "./mopple-shadow.js";
+import { answerSearch } from "./mopple-read.js";
 
 export const AGENT_INSTRUCTIONS = `Links Hoard is the user's read-it-later library: saved pages with extracted text, tags and highlights.
 Summarize or quote a link only from the text read_link returns, never from the title or URL alone — the title can be misleading and the page may not be fetched yet.
@@ -167,12 +168,14 @@ export const TOOLS = [
   tool("search_links",
     "Full-text search over saved links.\nFull-text search over title, description, extracted content, notes and tags. Returns the same shape as list_links.\nSinónimos: buscar enlace, encontrar artículo, buscar en lo guardado, dónde leí, busca esto",
     z.object({ q: z.string().trim().min(1).max(200), limit: z.number().int().min(1).max(100).default(30) }), RO,
-    ({ q, limit }) => {
+    async ({ q, limit }) => {
       const started = performance.now();
       const out = links.listLinks({ state: "all", q, limit });
       // knowledge.backend = shadow: the same question is also asked to Mopple in the background, only to compare (a no-op in local)
       observeSearch({ query: q, ids: out.items.map((l) => l.id), limit, localMs: performance.now() - started });
-      return { total: out.total, items: out.items.map(present), fts_enabled: out.ftsEnabled };
+      const local = { total: out.total, items: out.items.map(present), fts_enabled: out.ftsEnabled };
+      // knowledge.backend = mopple: Mopple ranks and the local rows answer, in this same shape; the local answer is the fallback
+      return answerSearch({ q, limit, local, shape: present });
     }),
 
   tool("read_link",

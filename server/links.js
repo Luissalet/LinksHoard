@@ -215,6 +215,17 @@ export function listLinks(query = {}) {
   return { total, items, nextCursor: f.cursor + f.limit < total ? f.cursor + f.limit : null, ftsEnabled: ftsEnabled() };
 }
 
+/** The links with these ids, with every state (as search_links reads them), in no particular order; ids that do not exist are left out. */
+export function linksByIds(ids) {
+  const wanted = [...new Set((ids || []).map(String))];
+  const out = [];
+  for (let i = 0; i < wanted.length; i += 500) {
+    const part = wanted.slice(i, i + 500);
+    out.push(...db().prepare(`SELECT * FROM links WHERE ${stateClause("all")} AND id IN (${part.map(() => "?").join(",")})`).all(...part).map(row));
+  }
+  return out;
+}
+
 export function listTags() {
   const rows = db().prepare("SELECT tags FROM links WHERE archived = 0").all();
   const counts = new Map();

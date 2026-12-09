@@ -27,6 +27,10 @@ Funciona como un Hoard propio, con su servidor, puerto, carpeta de datos y puent
 ### Preguntar a un artículo guardado
 - El lector responde preguntas sobre un artículo con el modelo del Hub, con citas exactas y anclas de párrafo clicables; se avisa de citas inválidas y de texto cambiado. Las preguntas y respuestas son transitorias. Véase [docs/ARTICLE_QUESTIONS.md](docs/ARTICLE_QUESTIONS.md).
 
+### Enlaces de la familia
+
+Un `hoard://app/tipo/id` en el texto del lector, en un subrayado o en las notas se convierte en un enlace compacto «app · título» que abre el sitio exacto en la app que lo tiene. El servidor reenvía la apertura al Hub con el token de la app (`/api/family/open`, `/api/family/open/describe`); la página carga el script común desde `/api/family/uri-links.js`.
+
 ### Relacionado en la familia
 - Bajo las preguntas al artículo, el lector muestra lo que saben del enlace las otras apps de la familia (papeles, actas, apuntes, descubrimientos…), agrupado por app y con cada entrada abriendo el sitio exacto en su app; un enlace sin texto legible pregunta solo con su título. La página envía el título y hasta 1500 caracteres del texto del lector al propio servidor de Links, que a la memoria de la familia solo pasa el título y unas pocas palabras distintivas. El ámbito lo fija el servidor (esfera personal, sin Links) mande lo que mande la página. Rutas: `GET /api/family/related`, `GET /api/family/related/open` y `GET /api/family/related.js` (el elemento común `<hoard-related>`, `installRelated` en `server/app.js`). Si la memoria tarda o no está, aparece un aviso discreto con «Reintentar».
 - Abrir por URI: el manifiesto declara `x-family.open`, así que el hub abre en el lector cualquier URI de Links de la memoria de la familia, y un pasaje en su sitio: un párrafo del artículo o su traducción (`#/link/<id>?paragraph=<p-id>`), un segmento de la transcripción (`?segment=<n>`) y un subrayado (`#/highlight/<id>`, que encuentra su enlace con `GET /api/highlights/:id` y lo marca).

@@ -6,7 +6,7 @@ export async function startFakeHub() {
     events: [],     // posted to /api/events: { type, source, data }
     calls: [],      // proxy calls: { app, tool, arguments }
     tools: {},      // "app.tool" -> (arguments) => result, or { __error: { status, error } }
-    apps: {},       // app id -> what GET /api/apps/<id> answers ({ state, url }); POST /api/apps/<id>/start marks it running
+    apps: {},       // app id -> what GET /api/apps/<id> answers ({ state, url, tools? }); POST /api/apps/<id>/start marks it running
     started: [],    // app ids the caller asked the hub to start
     emitStatus: 200,
   };
@@ -29,6 +29,17 @@ export async function startFakeHub() {
         if (!app) return send(404, { ok: false, error: "unknown app" });
         if (one[2]) { state.started.push(one[1]); app.state = "running"; return send(200, { ok: true, ready: true }); }
         return send(200, { id: one[1], ...app });
+      }
+      // The tool catalogue of an app that runs (or is served by the app that absorbed it): its `tools` plus the proxied ones.
+      // The shared package counts an absorbed identity ("foreign") as a live service only when this lists the service's tools.
+      const catalogue = url.pathname.match(/^\/api\/apps\/([^/]+)\/tools$/);
+      if (req.method === "GET" && catalogue) {
+        const id = catalogue[1];
+        const app = state.apps[id];
+        if (!app) return send(404, { ok: false, error: "unknown app" });
+        if (!["running", "foreign"].includes(app.state)) return send(409, { ok: false, code: "not_running", error: `${id} is not running` });
+        const names = new Set([...(app.tools || []), ...Object.keys(state.tools).filter((k) => k.startsWith(`${id}.`)).map((k) => k.slice(id.length + 1))]);
+        return send(200, { app: id, tools: [...names].map((name) => ({ name })) });
       }
       const proxy = url.pathname.match(/^\/api\/apps\/([^/]+)\/call$/);
       if (req.method === "POST" && proxy) {

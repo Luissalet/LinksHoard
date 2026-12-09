@@ -6,6 +6,7 @@ import VideoInsight from "../components/VideoInsight.jsx";
 import VideoDigest from "../components/VideoDigest.jsx";
 import ArticleQuestions from "../components/ArticleQuestions.jsx";
 import FamilyRelated from "../components/FamilyRelated.jsx";
+import FamilyLinks, { hasFamilyUri } from "../components/FamilyLinks.jsx";
 import ListenPanel from "../components/ListenPanel.jsx";
 import FoldView, { FOLD_LEVELS } from "../components/FoldView.jsx";
 import { formatDate, isMediaUrl, kindLabel, readingTime } from "../format.js";
@@ -318,14 +319,14 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
               {translation.items.size}/{translation.progress.total} párrafos{translation.progress.running ? " · traduciendo…" : ""}{translation.progress.error ? " · incompleta" : ""}
             </span>}
           </div>}
-          {level === 1 ? <div ref={textRef} className="reader-text" style={{ fontSize: FONT_SIZES[fontIdx] }}>
+          {level === 1 ? <FamilyLinks key={`links:${linkId}:${link.article_source.version || ""}:${link.fetched_at || ""}`} className="reader-links"><div ref={textRef} className="reader-text" style={{ fontSize: FONT_SIZES[fontIdx] }}>
             {link.article_source.paragraphs.map((p, i, paragraphs) => <React.Fragment key={p.id}>
               {link.content_text.slice(i ? paragraphs[i - 1].end : 0, p.start)}
               <span id={p.id} tabIndex={-1} className={activeParagraph === p.id ? "reader-paragraph reader-paragraph-active" : "reader-paragraph"}>{p.text}</span>
               {translation.lang && translation.items.has(p.id) && <span className="reader-translation" lang={translation.lang} data-translation="1">{translation.items.get(p.id)}</span>}
             </React.Fragment>)}
             {link.content_text.slice(link.article_source.paragraphs.at(-1)?.end || 0)}
-          </div> : <FoldView link={link} level={level} lang={foldLang} notify={notify} onOpen={openParagraph} onAddNote={addNote} reloadKey={foldReload} />}
+          </div></FamilyLinks> : <FoldView link={link} level={level} lang={foldLang} notify={notify} onOpen={openParagraph} onAddNote={addNote} reloadKey={foldReload} />}
         </>
       ) : link.fetch_status === "ok" ? (
         <p className="help">No se pudo extraer texto legible de esta página. Ábrela en el sitio original.</p>
@@ -347,7 +348,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
         {highlights.length === 0 ? (
           <p className="help mt-2">Selecciona texto arriba y pulsa «Subrayar» para guardarlo.</p>
         ) : (
-          <ul className="mt-3 space-y-3">
+          <FamilyLinks as="ul" key={`hl:${highlights.map((h) => `${h.id}\u0001${h.text}`).join("\u0002")}`} className="mt-3 space-y-3">
             {highlights.map((h) => (
               <li key={h.id} id={`highlight-${h.id}`} tabIndex={-1} className={activeHighlight === h.id ? "panel-white reader-highlight-active" : "panel-white"}
                 aria-current={activeHighlight === h.id ? "true" : undefined}>
@@ -367,7 +368,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
                 </div>
               </li>
             ))}
-          </ul>
+          </FamilyLinks>
         )}
       </section>
 
@@ -387,6 +388,11 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
       <section className="mt-8 border-t pt-6 pb-10" style={{ borderColor: "var(--line)" }}>
         <h2 className="text-[16px] font-semibold">Notas</h2>
         <textarea className="field mt-2" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} placeholder="Tus notas sobre este artículo…" />
+        {hasFamilyUri(notes) && (
+          <FamilyLinks key={`notes:${notes}`} className="panel-white mt-2 text-[14px]" data-testid="notes-links" aria-label="Notas con enlaces">
+            <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{notes}</p>
+          </FamilyLinks>
+        )}
       </section>
 
       <ConfirmDialog

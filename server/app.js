@@ -24,6 +24,7 @@ import { installFoldRoutes } from "./fold-routes.js";
 import { initFolds } from "./fold.js";
 import { createGuard, installSpa, installErrorHandlers } from "./hoard-commons/express.js";
 import { installRelated } from "./hoard-commons/fam-related.js";
+import { installOpen } from "./hoard-commons/fam-open.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -75,6 +76,8 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   // Related across the family (the reader's panel): every saved link lives in the personal sphere, so the scope is
   // fixed here whatever the page sends, and Links itself is left out of the answer.
   installRelated(app, { scope: RELATED_SCOPE, excludeApp: "links" });
+  // Family links: hoard://app/type/id in the reader, the highlights and the notes open the exact place in its app.
+  installOpen(app);
   const DIST = path.join(ROOT, "dist");
   if (serveStatic && fs.existsSync(DIST)) installSpa(app, DIST, { express });
   else app.all(/^\/api(\/.*)?$/, (req, res) => res.status(404).json({ error: "Ruta no encontrada.", code: "not_found" }));

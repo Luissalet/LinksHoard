@@ -298,8 +298,10 @@ async function hubWithTalos(t, { manuallyStopped = false } = {}) {
   const dataDir = tempDir(t);
   const hub = await startFakeHub();
   hub.state.apps.talos = { state: "stopped", manually_stopped: manuallyStopped };
-  // Funes is an identity absorbed by Talos: it cannot be launched, and its state is whatever Talos's is
-  hub.state.apps.funes = { get state() { return hub.state.apps.talos.state === "running" ? "foreign" : "stopped"; }, launchable: false, family: { absorbed_by: { id: "talos" } } };
+  // Funes is an identity absorbed by Talos: it cannot be launched, and its state is whatever Talos's is. While Talos runs the Hub
+  // lists Funes's speech tools, which is what tells the shared package that the speech service is there.
+  hub.state.apps.funes = { get state() { return hub.state.apps.talos.state === "running" ? "foreign" : "stopped"; }, launchable: false,
+    family: { absorbed_by: { id: "talos" } }, tools: ["transcribe_file", "transcribe_status", "transcribe_cancel"] };
   family.configure({ app: "links", dataDir, hub: hub.url });
   forgetAvailability();
   return hub;

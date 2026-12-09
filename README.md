@@ -117,6 +117,7 @@ The shared fetcher checks the destination at every redirect and blocks private a
 - The assistant is told to summarise or quote a link only from the text `read_link` returns, and to say plainly when a fetch is pending or failed.
 - For direct HTTP integration, use `GET` or `POST /api/links` to list or save links, `GET /api/links/:id` to read one, and `POST /api/capture` to submit rendered HTML or document bytes. The feature references above list the API routes for questions, folds, translations, video digests, listening and Sentidos.
 - The manifest declares the skill slugs `read-later-digest` and `web-to-clean-markdown`.
+- Knowledge backend flag: the setting `knowledge.backend` is `local` (default), `shadow` or `mopple`; set it with `POST /api/settings` and `{ "knowledge": { "backend": "shadow" } }`. `local` changes nothing. In `shadow`, `search_links` still answers from the local database, and the same query is also sent in the background (one worker, queue of 16, 5 s timeout) to Mopple's Hoard, restricted to what Links imported (`hoard://links/` items of kind `link`, `digest` and `document`, personal sphere). Each comparison is appended as ids, counts and timings only (no titles, URLs or text) to `mopple-shadow.jsonl` in the data directory, capped at 2000 lines. `GET /api/health` and `GET /api/settings` report a `knowledge` block (`backend`, `effective`, `comparisons`, `mean_overlap`, `errors`, `last_error`, `mopple_reachable`, `dropped`). `mopple` is not built yet and behaves as `shadow`.
 
 ## Project layout
 

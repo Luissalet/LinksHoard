@@ -17,6 +17,7 @@ import { articleSource } from "./article-source.js";
 import { askLink } from "./article-questions.js";
 import { resurface, resurfaceSettings, setResurfaceSettings } from "./resurface.js";
 import { digestBusy } from "./videodigest.js";
+import * as knowledge from "./mopple-shadow.js";
 
 const notFound = (res) => res.status(404).json({ error: "No existe." });
 
@@ -29,7 +30,7 @@ const busy = () => {
 export function installRoutes(app, { version, dataDirConfigured }) {
   app.get("/api/health", (req, res) => {
     // busy: the work in progress, so a supervisor (the Hub) does not restart the app in the middle of it
-    res.json({ service: "links-hoard", version, dataDirConfigured, busy: busy(), hoard_link: family.healthBlock() });
+    res.json({ service: "links-hoard", version, dataDirConfigured, busy: busy(), hoard_link: family.healthBlock(), knowledge: knowledge.summary() });
   });
 
   app.get("/api/state", (req, res) => {
@@ -184,9 +185,13 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.get("/api/resurface", (req, res, next) => {
     try { res.json(resurface(req.query.count ? Number(req.query.count) : resurfaceSettings().count)); } catch (e) { next(e); }
   });
-  app.get("/api/settings", (req, res) => res.json({ resurface: resurfaceSettings() }));
+  app.get("/api/settings", (req, res) => res.json({ resurface: resurfaceSettings(), knowledge: knowledge.summary() }));
   app.post("/api/settings", (req, res, next) => {
-    try { res.json({ resurface: setResurfaceSettings(req.body?.resurface || {}) }); } catch (e) { next(e); }
+    try {
+      // knowledge: { backend: "local" | "shadow" | "mopple" }, validated before anything is stored
+      if (req.body?.knowledge !== undefined) knowledge.setBackend(req.body.knowledge);
+      res.json({ resurface: req.body?.resurface ? setResurfaceSettings(req.body.resurface) : resurfaceSettings(), knowledge: knowledge.summary() });
+    } catch (e) { next(e); }
   });
 
   // Facets

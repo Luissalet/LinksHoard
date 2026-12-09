@@ -145,9 +145,11 @@ test("the tool, the REST route and the setting agree", async () => {
   assert.equal((await s.agent("resurface", { count: 0 })).status, 400);
   assert.equal((await s.agent("resurface", { count: 11 })).status, 400);
 
-  assert.deepEqual((await s.call("GET", "/api/settings")).body, { resurface: { digest: true, count: 3 } });
+  const settings = (await s.call("GET", "/api/settings")).body;
+  assert.deepEqual(settings.resurface, { digest: true, count: 3 });
+  assert.equal(settings.knowledge.backend, "local");
   const saved = await s.call("POST", "/api/settings", { resurface: { digest: false, count: 5 } });
-  assert.deepEqual(saved.body, { resurface: { digest: false, count: 5 } });
+  assert.deepEqual(saved.body.resurface, { digest: false, count: 5 });
   assert.equal((await s.call("POST", "/api/settings", { resurface: { count: 50 } })).status, 400);
   assert.equal(resurfaceSettings().count, 5);
   const viaRoute = await s.call("GET", "/api/resurface");

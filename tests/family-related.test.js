@@ -4,6 +4,8 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { applyFetchResult, createLink } from "../server/links.js";
+import { setTimeout as delay } from "node:timers/promises";
 import { bootServer } from "./helpers.js";
 import { startFakeHub } from "./fake-hub.js";
 import * as family from "../server/hoard-link.js";
@@ -75,12 +77,19 @@ test("a memory that is not there is a quiet answer, not an error", async () => {
   assert.deepEqual(r.body.items, []);
 });
 
-test("the reader mounts <hoard-related> after the article questions, reading the reader text", () => {
+test("a slow related response uses the stored title and still reaches the final reader section", async () => {
+  const { link } = createLink({ url: "https://example.test/astronomy" });
+  applyFetchResult(link.id, { title: "Lunar observation atlas", content_text: "Unrelated invented body." });
+  hub.state.tools["mopple.mopple_recall"] = async () => { await delay(2500); return { ok: true, hits: HITS }; };
+  const response = await ask({ uri: `hoard://links/link/${link.id}`, title: "Ignored title", text: "Ignored text" });
+  assert.equal(response.body.ok, true);
+  assert.match(hub.state.calls[0].arguments.query, /^Lunar observation atlas/i);
+  assert.doesNotMatch(hub.state.calls[0].arguments.query, /Ignored/);
   const reader = fs.readFileSync(new URL("../client/src/pages/Reader.jsx", import.meta.url), "utf8");
   const questions = reader.indexOf("<ArticleQuestions");
   const panel = reader.indexOf("<FamilyRelated", questions);
   assert.ok(questions > 0 && panel > questions);
-  assert.match(reader.slice(panel, panel + 200), /textFrom="\.reader-text"/);
+  assert.ok(panel > reader.indexOf('data-testid="notes-links"'));
   const component = fs.readFileSync(new URL("../client/src/components/FamilyRelated.jsx", import.meta.url), "utf8");
   assert.match(component, /<hoard-related uri=\{`hoard:\/\/links\/link\/\$\{encodeURIComponent\(linkId\)\}`\}/);
   assert.match(component, /"related\.js"/);

@@ -23,7 +23,8 @@ import { installSentidosRoutes } from "./sentidos-routes.js";
 import { installFoldRoutes } from "./fold-routes.js";
 import { initFolds } from "./fold.js";
 import { createGuard, installSpa, installErrorHandlers } from "./hoard-commons/express.js";
-import { installRelated } from "./hoard-commons/fam-related.js";
+import { installRelated, RELATED_PATH } from "./hoard-commons/fam-related.js";
+import { getLink } from "./links.js";
 import { installOpen } from "./hoard-commons/fam-open.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -75,7 +76,15 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installAgentRoutes(app, { token });
   // Related across the family (the reader's panel): every saved link lives in the personal sphere, so the scope is
   // fixed here whatever the page sends, and Links itself is left out of the answer.
-  installRelated(app, { scope: RELATED_SCOPE, excludeApp: "links" });
+  app.get(RELATED_PATH, (req, res, next) => {
+    const uri = req.query.uri;
+    if (typeof uri === "string" && uri.startsWith("hoard://links/link/")) {
+      const row = getLink(uri.slice("hoard://links/link/".length));
+      if (row) Object.assign(req.query, { title: row.title || row.site, text: "" });
+    }
+    next();
+  });
+  installRelated(app, { scope: RELATED_SCOPE, excludeApp: "links", timeoutS: 5 });
   // Family links: hoard://app/type/id in the reader, the highlights and the notes open the exact place in its app.
   installOpen(app);
   const DIST = path.join(ROOT, "dist");

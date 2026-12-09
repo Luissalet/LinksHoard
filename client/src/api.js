@@ -18,6 +18,7 @@ const qs = (params) => {
 
 export const api = {
   state: () => request("GET", "/api/state"),
+  openFamily: (uri, locator) => request("POST", "/api/family/open", { uri, locator, start: true }),
   links: {
     list: (filter) => request("GET", `/api/links${qs(filter)}`),
     get: (id) => request("GET", `/api/links/${id}`),

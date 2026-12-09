@@ -20,7 +20,7 @@ export default function FamilyLinks({ as: Tag = "div", children, ...rest }) {
     let gone = false;
     loadFamilyLinks().then((mod) => {
       if (gone || !ref.current || !mod || typeof mod.enhance !== "function") return;
-      handle = mod.enhance(ref.current, { lang: "es" });
+      handle = mod.enhance(ref.current, { lang: document.documentElement.lang });
     });
     return () => { gone = true; handle?.disconnect?.(); };
   }, []);

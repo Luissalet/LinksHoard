@@ -67,6 +67,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   const [link, setLink] = useState(null);
   const [failure, setFailure] = useState(null);
   const [arrival, setArrival] = useState("");
+  const [relatedCount, setRelatedCount] = useState(0);
   const [documentResult, setDocumentResult] = useState(null);
   const heading = useRef(null);
   const [highlights, setHighlights] = useState([]);
@@ -325,7 +326,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
       <a href="#/bandeja" className="btn-link text-[13px]">← Volver</a>
       <header className="mt-3 mb-5">
         <h1 ref={heading} tabIndex={-1} className="text-[24px] font-semibold leading-tight sm:text-[28px] [overflow-wrap:anywhere]">{title}</h1>
-        {arrival && <p className="sr-only" role="status">{en ? "Opened from the family: " : "Abierto desde la familia: "}{arrival}</p>
+        {arrival && <p className="sr-only" role="status">{en ? "Opened from the family: " : "Abierto desde la familia: "}{arrival}</p>}
         <p className="help mt-1 text-[13px]">
           <a href={link.url_original || link.url} target="_blank" rel="noreferrer" className="btn-link">{link.site}</a>
           {link.byline && <> · {link.byline}</>} · {formatDate(link.saved_at)}
@@ -344,6 +345,13 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           </button>
           {link.content_text && <button type="button" className="btn btn-sm" onClick={sendDocument} disabled={busy}>
             {en ? "File as document" : "Guardar como documento"}
+          </button>}
+          {link.fetch_status !== "pending" && <button type="button" className="btn btn-sm" onClick={() => {
+            const panel = document.getElementById("reader-related");
+            panel?.focus({ preventScroll: true });
+            panel?.scrollIntoView({ block: "start" });
+          }}>
+            {en ? "Related" : "Relacionado"}{relatedCount > 0 && ` (${relatedCount})`}
           </button>}
           <div className="ml-auto flex items-center gap-1">
             <span className="help text-[11px]">Tamaño de letra</span>
@@ -370,7 +378,6 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
       {link.content_text ? (
         <>
           <ArticleQuestions key={`${linkId}:${link.article_source.version}`} link={link} onReload={load} onCitation={focusParagraph} />
-          <FamilyRelated key={`related:${linkId}`} linkId={linkId} title={link.title || link.url} textFrom=".reader-text" />
           <div className="fold-bar" role="group" aria-label="Plegar">
             <span className="text-[13px] font-semibold">Plegar</span>
             <input type="range" min={1} max={5} step={1} value={level} onChange={(e) => setLevel(Number(e.target.value))}
@@ -409,7 +416,6 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
         <p className="help">No se pudo extraer texto legible de esta página. Ábrela en el sitio original.</p>
       ) : null}
 
-      {!link.content_text && link.fetch_status !== "pending" && <FamilyRelated key={`related:${linkId}`} linkId={linkId} title={link.title || link.url} />}
       <VideoInsight linkId={linkId} kind={link.kind} notify={notify} segment={segment} />
       <VideoDigest linkId={linkId} kind={link.kind} notify={notify} />
 
@@ -471,6 +477,8 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           </FamilyLinks>
         )}
       </section>
+
+      {link.fetch_status !== "pending" && <FamilyRelated key={linkId} linkId={linkId} title={title} onCount={setRelatedCount} notify={notify} />}
 
       <ConfirmDialog
         open={!!pendingDelete}

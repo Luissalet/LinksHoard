@@ -16,6 +16,6 @@ test("the library updates several readings through the same REST and MCP operati
   assert.deepEqual(marked.body.tags, ["existing", "reading"]);
 
   const restore = await server.agent("update_links_batch", { ids: [second.id], archived: false });
-  assert.deepEqual(restore.body.result.updated, [second.id]);
+  assert.deepEqual(restore.body.updated, [second.id]);
   assert.equal((await server.call("GET", `/api/links/${second.id}`)).body.read_at, marked.body.read_at);
 });

@@ -17,7 +17,7 @@ test("the highlight notebook searches quotes, notes and source titles and keeps 
   assert.equal(page.body.next_cursor, 1);
 
   const note = await server.agent("search_highlights", { q: "illustration" });
-  assert.equal(note.body.result.items[0].uri, `hoard://links/highlight/${first.body.id}`);
+  assert.equal(note.body.items[0].uri, `hoard://links/highlight/${first.body.id}`);
   const quote = await server.call("GET", "/api/highlights?q=impact");
   assert.equal(quote.body.total, 1);
 });

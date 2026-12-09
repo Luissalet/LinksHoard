@@ -14,16 +14,16 @@ const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "faustus-plugin.json
 
 // [uri, locator, path expected under the app's address]
 const CASES = [
-  ["hoard://links/link/abc_1", null, "/#/link/abc_1"],
-  ["hoard://links/document/article-abc_1", "p-0123456789abcdef-4", "/#/link/abc_1?paragraph=p-0123456789abcdef-4"],
-  ["hoard://links/document/article-abc_1", "translation:en:p-0123456789abcdef-2", "/#/link/abc_1?paragraph=p-0123456789abcdef-2"],
-  ["hoard://links/document/article-abc_1", "fold:es", "/#/link/abc_1"],
-  ["hoard://links/document/article-abc_1", null, "/#/link/abc_1"],
-  ["hoard://links/document/digest-abc_1", "s7", "/#/link/abc_1?segment=7"],
-  ["hoard://links/document/digest-abc_1", "layer:card", "/#/link/abc_1"],
-  ["hoard://links/document/digest-abc_1", "v3", "/#/link/abc_1"],
-  ["hoard://links/digest/abc_1", null, "/#/link/abc_1"],
-  ["hoard://links/highlight/h_9", null, "/#/highlight/h_9"],
+  ["hoard://links/link/abc_1", null, "/#/link/abc_1?family=1"],
+  ["hoard://links/document/article-abc_1", "p-0123456789abcdef-4", "/#/link/abc_1?paragraph=p-0123456789abcdef-4&family=1"],
+  ["hoard://links/document/article-abc_1", "translation:en:p-0123456789abcdef-2", "/#/link/abc_1?paragraph=p-0123456789abcdef-2&family=1"],
+  ["hoard://links/document/article-abc_1", "fold:es", "/#/link/abc_1?family=1"],
+  ["hoard://links/document/article-abc_1", null, "/#/link/abc_1?family=1"],
+  ["hoard://links/document/digest-abc_1", "s7", "/#/link/abc_1?segment=7&family=1"],
+  ["hoard://links/document/digest-abc_1", "layer:card", "/#/link/abc_1?family=1"],
+  ["hoard://links/document/digest-abc_1", "v3", "/#/link/abc_1?family=1"],
+  ["hoard://links/digest/abc_1", null, "/#/link/abc_1?family=1"],
+  ["hoard://links/highlight/h_9", null, "/#/highlight/h_9?family=1"],
 ];
 
 const RESOLVER = `

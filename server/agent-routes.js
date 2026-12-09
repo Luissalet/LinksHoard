@@ -15,7 +15,11 @@ import * as family from "./hoard-link.js";
 
 export const CAP_BYTES = 20000; // the shared default of makeAgentRoutes
 // tool -> the argument that skips results, and the answer field that gives its next value
-export const PAGING = { search_links: { arg: "offset", next: "next_offset" }, list_links: { arg: "cursor", next: "next_cursor" } };
+export const PAGING = {
+  search_links: { arg: "offset", next: "next_offset" },
+  list_links: { arg: "cursor", next: "next_cursor" },
+  search_highlights: { arg: "cursor", next: "next_cursor" },
+};
 
 /** A tool's `fitItems` setting for makeAgentRoutes: its `items` list, with the paging argument of the tools that page. */
 export const fitSpec = (name) => ({ keys: "items", paging: PAGING[name] ?? null });

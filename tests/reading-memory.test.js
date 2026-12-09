@@ -25,6 +25,6 @@ test("publishing keeps the same address for the reading and its highlight", asyn
   assert.deepEqual(published.body, { ok: true, published: [uri, citation] });
   assert.equal(items.get(citation).source.link_uri, uri);
   assert.deepEqual(items.get(uri).meta.tags, ["reading"]);
-  assert.deepEqual((await server.agent("publish_reading", { id: link.id })).body.result, published.body);
+  assert.deepEqual((await server.agent("publish_reading", { id: link.id })).body, published.body);
   assert.equal(items.size, 2);
 });

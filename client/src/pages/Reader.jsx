@@ -5,6 +5,7 @@ import { useAction, ConfirmDialog } from "../components/ui.jsx";
 import VideoInsight from "../components/VideoInsight.jsx";
 import VideoDigest from "../components/VideoDigest.jsx";
 import ArticleQuestions from "../components/ArticleQuestions.jsx";
+import FamilyRelated from "../components/FamilyRelated.jsx";
 import ListenPanel from "../components/ListenPanel.jsx";
 import FoldView, { FOLD_LEVELS } from "../components/FoldView.jsx";
 import { formatDate, isMediaUrl, kindLabel, readingTime } from "../format.js";
@@ -279,6 +280,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel }
       {link.content_text ? (
         <>
           <ArticleQuestions key={`${linkId}:${link.article_source.version}`} link={link} onReload={load} onCitation={focusParagraph} />
+          <FamilyRelated key={`related:${linkId}`} linkId={linkId} title={link.title || link.url} textFrom=".reader-text" />
           <div className="fold-bar" role="group" aria-label="Plegar">
             <span className="text-[13px] font-semibold">Plegar</span>
             <input type="range" min={1} max={5} step={1} value={level} onChange={(e) => setLevel(Number(e.target.value))}
@@ -317,6 +319,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel }
         <p className="help">No se pudo extraer texto legible de esta página. Ábrela en el sitio original.</p>
       ) : null}
 
+      {!link.content_text && link.fetch_status !== "pending" && <FamilyRelated key={`related:${linkId}`} linkId={linkId} title={link.title || link.url} />}
       <VideoInsight linkId={linkId} kind={link.kind} notify={notify} />
       <VideoDigest linkId={linkId} kind={link.kind} notify={notify} />
 

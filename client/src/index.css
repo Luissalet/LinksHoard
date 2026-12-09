@@ -123,6 +123,8 @@ dialog::backdrop { background: #16223055; }
 .reader-paragraph:focus-visible, .article-citation:focus-visible { outline: 2px solid var(--hoard-accent); outline-offset: 3px; }
 /* Plegar and the bilingual reader */
 .fold-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; max-width: 68ch; }
+/* «Relacionado en la familia» (the shared <hoard-related> panel), aligned with the reading column */
+.family-related { margin: 0 0 24px; max-width: 68ch; }
 .fold-range { width: 120px; accent-color: var(--hoard-accent, var(--accent)); }
 .fold-view { max-width: 68ch; }
 .fold-section { margin: 18px 0; padding-bottom: 12px; border-bottom: 1px solid var(--hoard-border, var(--line)); }

@@ -23,12 +23,15 @@ import { installSentidosRoutes } from "./sentidos-routes.js";
 import { installFoldRoutes } from "./fold-routes.js";
 import { initFolds } from "./fold.js";
 import { createGuard, installSpa, installErrorHandlers } from "./hoard-commons/express.js";
+import { installRelated } from "./hoard-commons/fam-related.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 const { version } = require("../package.json");
 
 export const ROOT = path.join(__dirname, "..");
+/** The memory scope of every link (the importer's rule): the related panel never asks in another one. */
+export const RELATED_SCOPE = Object.freeze({ sphere: "personal" });
 
 export function resolveDataDir(env = process.env) {
   return env.LINKS_DATA_DIR || path.join(ROOT, "data");
@@ -69,6 +72,9 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installSentidosRoutes(app);
   installFoldRoutes(app);
   installAgentRoutes(app, { token });
+  // Related across the family (the reader's panel): every saved link lives in the personal sphere, so the scope is
+  // fixed here whatever the page sends, and Links itself is left out of the answer.
+  installRelated(app, { scope: RELATED_SCOPE, excludeApp: "links" });
   const DIST = path.join(ROOT, "dist");
   if (serveStatic && fs.existsSync(DIST)) installSpa(app, DIST, { express });
   else app.all(/^\/api(\/.*)?$/, (req, res) => res.status(404).json({ error: "Ruta no encontrada.", code: "not_found" }));

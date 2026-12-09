@@ -27,6 +27,9 @@ It runs as its own Hoard with its own server, port, data folder and MCP bridge. 
 ### Ask a saved article
 - The reader answers questions about an article through the Hub model, with exact quotes and clickable paragraph anchors; invalid quotes and changed text are reported. Questions and answers are transient. See [docs/ARTICLE_QUESTIONS.md](docs/ARTICLE_QUESTIONS.md).
 
+### Related across the family
+- Under the article questions, the reader shows what the other apps of the family know about the link (paperwork, meeting minutes, study notes, discoveries...), grouped by app, each entry opening the exact place in its app; a link without readable text asks with its title alone. The page sends the title and up to 1500 characters of the reader text to Links' own server, which passes on only the title and a few distinctive words to the family memory. The scope is fixed by the server (personal sphere, Links itself left out) whatever the page sends. Routes: `GET /api/family/related`, `GET /api/family/related/open` and `GET /api/family/related.js` (the shared `<hoard-related>` element, `installRelated` in `server/app.js`). A slow or absent memory gives a quiet note with a retry button.
+
 ### Fold and translate
 - **Plegar** reads saved extractions at five levels with a slider or the keys 1–5, + and −. The levels are full text, literal key sentences, the key idea of each section and why it matters, one line per section, and a map of themes. The Hub model generates levels 3–5 on request and the app keeps them by text version and language. The extracts link to the saved passage and the original page. The theme map opens the sections it covers. The notes stay attached to their passages. The fold is available as JSON through the API. See [docs/FOLD.md](docs/FOLD.md).
 - Bilingual reading: the reader shows each paragraph with its translation underneath, in the chosen language, translated by the Hub model and stored.

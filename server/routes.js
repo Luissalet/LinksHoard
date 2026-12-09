@@ -105,7 +105,7 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.post("/api/links", (req, res) => {
     const { link, existing } = links.createLink(req.body || {});
     if (!existing) enqueueFetch(link.id, link.url);
-    res.status(existing ? 200 : 201).json({ ...link, existing });
+    res.status(existing ? 200 : 201).json({ ...link, existing, uri: `hoard://links/link/${link.id}` });
   });
 
   app.patch("/api/links/:id", (req, res) => {

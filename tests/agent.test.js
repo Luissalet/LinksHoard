@@ -69,6 +69,7 @@ test("save_link waits for the fetch and reports the real title", async () => {
   assert.equal(r.body.existing, false);
   assert.equal(r.body.fetch_status, "ok");
   assert.equal(r.body.title, "The Real Article Title");
+  assert.equal(r.body.uri, `hoard://links/link/${r.body.id}`);
   linkId = r.body.id;
 });
 

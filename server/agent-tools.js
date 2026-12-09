@@ -72,6 +72,7 @@ function resolveLinkOrFail({ id, url }) {
 
 const present = (link) => ({
   id: link.id,
+  uri: `hoard://links/link/${link.id}`,
   url: link.url,
   title: link.title,
   site: link.site,

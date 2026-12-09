@@ -18,7 +18,7 @@ Faustus reads a long saved text (web page, PDF, DOCX, EPUB, arXiv paper) level b
 
 ## Biblioteca y familia
 
-`search_highlights` busca citas por texto, nota o título. Devuelve direcciones exactas y admite `format: "markdown"`. `update_links_batch` etiqueta, archiva, restaura o cambia el estado de lectura de un conjunto de enlaces. `import_links` importa listas de URL y marcadores. `list_links` admite `favorite` antes de paginar.
+`search_highlights` busca citas por texto, nota o título. Devuelve direcciones exactas y admite `format: "markdown"`. `update_links_batch` etiqueta, archiva, restaura o cambia el estado de lectura de un conjunto de enlaces. `import_links` importa listas de URL y marcadores. `list_links` admite `favorite` antes de paginar. `save_link` devuelve la dirección de familia de la lectura al guardarla.
 
 `publish_reading` publica una lectura y sus subrayados bajo las mismas URI que el importador, e informa de qué confirmó la memoria. `file_reading` archiva el texto extraído como documento y devuelve la URI del documento y la de la lectura original.
 

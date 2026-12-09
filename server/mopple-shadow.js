@@ -4,6 +4,7 @@
 // answer is returned unchanged and the same question is asked to Mopple in a background worker, only to compare) or `mopple` (not built yet:
 // it behaves as `shadow`). The comparison log holds ids, counts and timings only, never titles, URLs or text.
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { z } from "zod";
 import { getSetting, setSetting, dataDir } from "./db.js";
@@ -34,6 +35,12 @@ export function linkIdOf(uri) {
 
 /** What actually answers and is compared: `mopple` is not built, so it shadows. */
 export const effective = (backend) => (backend === "mopple" ? "shadow" : BACKENDS.includes(backend) ? backend : "local");
+
+/** First 12 hex chars of the SHA-256 of the stripped, lower-cased query (UTF-8) and its length in characters. The text itself is never stored. */
+export function queryFingerprint(query) {
+  const text = String(query);
+  return { sha: createHash("sha256").update(text.trim().toLowerCase(), "utf8").digest("hex").slice(0, 12), len: text.length };
+}
 
 const backendSchema = z.object({ backend: z.enum(BACKENDS) }).strict();
 
@@ -139,8 +146,9 @@ export class Shadow {
       const union = Math.max(job.local.length, mopple.length);
       overlap = union === 0 ? 1 : Math.round((job.local.filter((id) => mopple.includes(id)).length / union) * 10000) / 10000;
     }
+    const fp = queryFingerprint(job.query);
     this.append({
-      ts: Math.round(job.ts) / 1000, query: job.query, filtered: job.filtered, local_ids: job.local, mopple_ids: mopple, overlap_at_k: overlap, k: job.k,
+      ts: Math.round(job.ts) / 1000, query_sha: fp.sha, query_len: fp.len, filtered: job.filtered, local_ids: job.local, mopple_ids: mopple, overlap_at_k: overlap, k: job.k,
       missing_in_mopple: error ? [] : job.local.filter((id) => !mopple.includes(id)), missing_in_local: mopple.filter((id) => !job.local.includes(id)),
       unmapped_mopple_uris: unmapped, local_ms: job.localMs, mopple_ms: moppleMs, error,
     });

@@ -2,6 +2,7 @@
 import { test, before, after, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import os from "node:os";
 import path from "node:path";
 import { bootServer } from "./helpers.js";
@@ -110,7 +111,9 @@ test("the log is capped", async () => {
   await sh.drain();
   const all = rows();
   assert.ok(all.length >= 10 && all.length <= 10 + 200, `kept ${all.length}`);
-  assert.equal(all.at(-1).query, "q229");
+  assert.equal(all.at(-1).query_sha, createHash("sha256").update("q229").digest("hex").slice(0, 12));
+  assert.equal(all.at(-1).query_len, 4);
+  assert.ok(all.every((r) => !("query" in r)));
   assert.equal(fs.existsSync(logFile() + ".tmp"), false);
 });
 
@@ -130,8 +133,10 @@ test("the log holds ids, counts and timings only", async () => {
   await search("zebraquark");
   await shadow.currentShadow().drain();
   const text = fs.readFileSync(logFile(), "utf8");
+  assert.ok(!text.includes("zebraquark"), "query text persisted");
+  assert.equal(rows()[0].query_sha, createHash("sha256").update("zebraquark").digest("hex").slice(0, 12));
   for (const leak of ["SecretTitle", "secret body", "example.com", "Hit Title", "hit body", "secret.example"]) assert.ok(!text.includes(leak), leak);
-  assert.deepEqual(Object.keys(rows()[0]), ["ts", "query", "filtered", "local_ids", "mopple_ids", "overlap_at_k", "k", "missing_in_mopple",
+  assert.deepEqual(Object.keys(rows()[0]), ["ts", "query_sha", "query_len", "filtered", "local_ids", "mopple_ids", "overlap_at_k", "k", "missing_in_mopple",
     "missing_in_local", "unmapped_mopple_uris", "local_ms", "mopple_ms", "error"]);
 });
 

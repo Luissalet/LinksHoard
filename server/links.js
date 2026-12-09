@@ -191,6 +191,15 @@ function searchIds(q) {
   return [...new Set([...own, ...spoken])];
 }
 
+/** The ids among `ids` that the local search finds for `q` (the same rules as listLinks q: FTS phrase or LIKE over the link's fields and
+ * its transcript segments), as a Set. Used to hold an answer from Mopple to the local rules. */
+export function matchingIds(q, ids) {
+  const wanted = new Set((ids || []).map(String));
+  const text = String(q ?? "").trim();
+  if (!wanted.size || !text) return new Set();
+  return new Set(searchIds(text).filter((id) => wanted.has(String(id))));
+}
+
 export function listLinks(query = {}) {
   const f = listFilter.parse(query);
   const clauses = [stateClause(f.state)];

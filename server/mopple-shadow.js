@@ -71,10 +71,11 @@ export function setBackend(input) {
   return backend;
 }
 
-/** One call to Mopple's recall, restricted to what Links imported. { ok, result } or { ok: false, kind, error }; may reject. */
-async function defaultRecall(query, limit, timeoutMs) {
+/** One call to Mopple's recall, restricted to what Links imported. `extra` adds paged-recall arguments (match, order, offset), passed as
+ * they are (the shared knowRecall client does not carry them). { ok, result } or { ok: false, kind, error }; may reject. */
+async function defaultRecall(query, limit, timeoutMs, extra = undefined) {
   const res = await callTool(OWNERS.know, "mopple_recall",
-    { query, scope: SCOPE, kinds: KINDS, limit, source_app: "links" }, { timeoutS: timeoutMs / 1000 });
+    { query, scope: SCOPE, kinds: KINDS, limit, source_app: "links", ...(extra || {}) }, { timeoutS: timeoutMs / 1000 });
   return res.ok ? { ok: true, result: res.data } : { ok: false, kind: res.kind, error: res.error };
 }
 
@@ -224,7 +225,7 @@ export function summary() {
   const backend = getBackend();
   const base = current && current.dir === dataDir() ? current.summary(backend)
     : { backend, effective: effective(backend), comparisons: 0, mean_overlap: null, mean_local_recall: null, errors: 0, last_error: "", mopple_reachable: null, dropped: 0 };
-  return backend === "mopple" ? { ...base, note: "searches are answered by Mopple and hydrated locally; local answers on error, timeout or empty" } : base;
+  return backend === "mopple" ? { ...base, note: "searches are answered by Mopple and hydrated locally; local answers on error, timeout or empty, and in strict match whenever Mopple's answer differs from the local one" } : base;
 }
 
 /** The Mopple call in use: the tests' replacement when one is configured, else the real one (shared by the shadow and mopple-read.js). */

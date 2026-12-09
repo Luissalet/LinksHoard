@@ -188,8 +188,8 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.get("/api/settings", (req, res) => res.json({ resurface: resurfaceSettings(), knowledge: knowledge.summary() }));
   app.post("/api/settings", (req, res, next) => {
     try {
-      // knowledge: { backend: "local" | "shadow" | "mopple" }, validated before anything is stored
-      if (req.body?.knowledge !== undefined) knowledge.setBackend(req.body.knowledge);
+      // knowledge: { backend?: "local" | "shadow" | "mopple", match?: "strict" | "semantic" }, validated before anything is stored
+      if (req.body?.knowledge !== undefined) knowledge.setKnowledge(req.body.knowledge);
       res.json({ resurface: req.body?.resurface ? setResurfaceSettings(req.body.resurface) : resurfaceSettings(), knowledge: knowledge.summary() });
     } catch (e) { next(e); }
   });

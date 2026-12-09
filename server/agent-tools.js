@@ -166,16 +166,21 @@ export const TOOLS = [
     }),
 
   tool("search_links",
-    "Full-text search over saved links.\nFull-text search over title, description, extracted content, notes and tags. Returns the same shape as list_links.\nSinónimos: buscar enlace, encontrar artículo, buscar en lo guardado, dónde leí, busca esto",
-    z.object({ q: z.string().trim().min(1).max(200), limit: z.number().int().min(1).max(100).default(30) }), RO,
-    async ({ q, limit }) => {
+    "Full-text search over saved links.\nFull-text search over title, description, extracted content, notes and tags. Matches the exact phrase (also in video transcripts); newest saved first. Returns { total, items (same fields as list_links), offset, next_offset }: page with offset (next_offset is null on the last page).\nSinónimos: buscar enlace, encontrar artículo, buscar en lo guardado, dónde leí, busca esto",
+    z.object({
+      q: z.string().trim().min(1).max(200),
+      limit: z.number().int().min(1).max(100).default(30),
+      offset: z.number().int().min(0).default(0).describe("Skip this many matches; use next_offset from the previous call"),
+    }), RO,
+    async ({ q, limit, offset }) => {
       const started = performance.now();
-      const out = links.listLinks({ state: "all", q, limit });
-      // knowledge.backend = shadow: the same question is also asked to Mopple in the background, only to compare (a no-op in local)
-      observeSearch({ query: q, ids: out.items.map((l) => l.id), limit, localMs: performance.now() - started });
-      const local = { total: out.total, items: out.items.map(present), fts_enabled: out.ftsEnabled };
-      // knowledge.backend = mopple: Mopple ranks and the local rows answer, in this same shape; the local answer is the fallback
-      return answerSearch({ q, limit, local, shape: present });
+      const out = links.listLinks({ state: "all", q, limit, cursor: offset });
+      // knowledge.backend = shadow: the same question is also asked to Mopple in the background, only to compare (a no-op in local);
+      // only first pages are compared, as the comparison is against Mopple's top hits
+      if (offset === 0) observeSearch({ query: q, ids: out.items.map((l) => l.id), limit, localMs: performance.now() - started });
+      const local = { total: out.total, items: out.items.map(present), fts_enabled: out.ftsEnabled, offset, next_offset: out.nextCursor };
+      // knowledge.backend = mopple: Mopple answers in this same shape (see mopple-read.js); the local answer is the fallback
+      return answerSearch({ q, limit, offset, local, shape: present });
     }),
 
   tool("read_link",

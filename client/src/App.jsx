@@ -51,6 +51,19 @@ function Icon({ d }) {
   );
 }
 
+/** #/highlight/<id> (what a hoard://links/highlight/<id> URI opens): finds the highlight's link and opens its reader on it. */
+function HighlightJump({ highlightId }) {
+  const [missing, setMissing] = useState(false);
+  useEffect(() => {
+    let live = true;
+    api.highlights.get(highlightId)
+      .then((h) => { if (live) window.location.replace(`#/link/${encodeURIComponent(h.link_id)}?highlight=${encodeURIComponent(h.id)}`); })
+      .catch(() => { if (live) setMissing(true); });
+    return () => { live = false; };
+  }, [highlightId]);
+  return <p className="help p-8" role={missing ? "alert" : "status"}>{missing ? "Ese subrayado ya no existe." : "Buscando el subrayado…"}</p>;
+}
+
 export default function App() {
   const route = useHashRoute();
   const [state, setState] = useState(null);
@@ -87,9 +100,10 @@ export default function App() {
 
   const readerMatch = route.match(/^link\/([^?]+)(?:\?(.*))?$/);
   const readerQuery = new URLSearchParams(readerMatch?.[2] || "");
+  const highlightMatch = route.match(/^highlight\/([^?/]+)$/);
   const page = PAGES.find((p) => p.path === route.split("?")[0]) || PAGES[0];
-  const Component = readerMatch ? Reader : page.component;
-  const activePath = readerMatch ? null : page.path;
+  const Component = readerMatch ? Reader : highlightMatch ? HighlightJump : page.component;
+  const activePath = readerMatch || highlightMatch ? null : page.path;
 
   return (
     <AppContext.Provider value={value}>
@@ -129,7 +143,8 @@ export default function App() {
               No se pudo cargar el estado: {error}. <button type="button" className="btn-link" onClick={refresh}>Reintentar</button>
             </div>
           )}
-          {state ? <Component key={readerMatch?.[1] || route} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")} /> : !error && <p className="help p-8">Cargando…</p>}
+          {state ? <Component key={readerMatch?.[1] || route} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")}
+            highlightId={highlightMatch ? decodeURIComponent(highlightMatch[1]) : readerQuery.get("highlight")} segment={readerQuery.get("segment")} /> : !error && <p className="help p-8">Cargando…</p>}
         </main>
       </div>
       <ListenBar />

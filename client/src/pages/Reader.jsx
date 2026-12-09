@@ -60,7 +60,7 @@ function HighlightPopover({ rect, onSave, onClose }) {
   );
 }
 
-export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel }) {
+export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment }) {
   const { notify, refresh: refreshApp } = useApp();
   const [link, setLink] = useState(null);
   const [highlights, setHighlights] = useState([]);
@@ -83,7 +83,8 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel }
   const focusParagraph = useCallback((id, version) => {
     setActiveParagraph(null);
     if (!id || !link?.article_source) return;
-    if (version !== link.article_source.version || !link.article_source.paragraphs.some((p) => p.id === id)) {
+    // A paragraph id carries the start of the text's version (p-<16 hex>-<n>): without `version` (a passage of the memory) the id alone must exist.
+    if ((version && version !== link.article_source.version) || !link.article_source.paragraphs.some((p) => p.id === id)) {
       notify({ kind: "error", text: "Esta cita pertenece a otra versión del artículo. Vuelve a preguntar sobre el texto actual." });
       return;
     }
@@ -116,6 +117,17 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
+  // #/link/<id>?highlight=<highlight id>: the highlight is marked and brought into view once, when the list arrives.
+  const [activeHighlight, setActiveHighlight] = useState(null);
+  const highlightShown = useRef(false);
+  useEffect(() => {
+    if (highlightShown.current || !highlightId || !highlights.some((h) => h.id === highlightId)) return;
+    highlightShown.current = true;
+    setActiveHighlight(highlightId);
+    const element = document.getElementById(`highlight-${highlightId}`);
+    element?.focus({ preventScroll: true });
+    element?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [highlightId, highlights]);
   const [foldReload, setFoldReload] = useState(0);
   const addNote = async (paragraphId, text, note) => {
     const created = await run(() => api.highlights.create(linkId, { text, note }), "Nota guardada.");
@@ -320,7 +332,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel }
       ) : null}
 
       {!link.content_text && link.fetch_status !== "pending" && <FamilyRelated key={`related:${linkId}`} linkId={linkId} title={link.title || link.url} />}
-      <VideoInsight linkId={linkId} kind={link.kind} notify={notify} />
+      <VideoInsight linkId={linkId} kind={link.kind} notify={notify} segment={segment} />
       <VideoDigest linkId={linkId} kind={link.kind} notify={notify} />
 
       <HighlightPopover rect={selection?.rect} onSave={saveHighlight} onClose={() => setSelection(null)} />
@@ -337,7 +349,8 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel }
         ) : (
           <ul className="mt-3 space-y-3">
             {highlights.map((h) => (
-              <li key={h.id} className="panel-white">
+              <li key={h.id} id={`highlight-${h.id}`} tabIndex={-1} className={activeHighlight === h.id ? "panel-white reader-highlight-active" : "panel-white"}
+                aria-current={activeHighlight === h.id ? "true" : undefined}>
                 <p className="text-[14px]"><mark>{h.text}</mark></p>
                 <input
                   className="field field-sm mt-2"

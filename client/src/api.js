@@ -60,6 +60,7 @@ export const api = {
     list: (linkId) => request("GET", `/api/links/${linkId}/highlights`),
     create: (linkId, data) => request("POST", `/api/links/${linkId}/highlights`, data),
     update: (id, data) => request("PATCH", `/api/highlights/${id}`, data),
+    get: (id) => request("GET", `/api/highlights/${encodeURIComponent(id)}`),
     remove: (id) => request("DELETE", `/api/highlights/${id}`),
     toCards: (id, deck) => request("POST", `/api/highlights/${id}/to-cards`, deck ? { deck } : {}),
     linkToCards: (linkId, deck) => request("POST", `/api/links/${linkId}/cards`, deck ? { deck } : {}),

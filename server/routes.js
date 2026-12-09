@@ -158,6 +158,11 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.post("/api/links/:id/highlights", (req, res) => {
     res.status(201).json(highlights.addHighlight(req.params.id, req.body || {}));
   });
+  // One highlight by id (its link included): how a hoard://links/highlight/<id> URI finds the reader it belongs to.
+  app.get("/api/highlights/:id", (req, res) => {
+    const out = highlights.getHighlight(req.params.id);
+    return out ? res.json(out) : notFound(res);
+  });
   app.patch("/api/highlights/:id", (req, res) => {
     const out = highlights.updateHighlight(req.params.id, req.body || {});
     return out ? res.json(out) : notFound(res);

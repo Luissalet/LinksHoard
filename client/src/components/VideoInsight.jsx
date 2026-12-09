@@ -19,7 +19,7 @@ const TRANSCRIPT_TEXT = {
 };
 
 /** Transcript with timestamps and the strip of key frames of a saved video link (see server/videoinsight.js). */
-export default function VideoInsight({ linkId, kind, notify }) {
+export default function VideoInsight({ linkId, kind, notify, segment }) {
   const [view, setView] = useState(null);
   const [filter, setFilter] = useState("");
   const [path, setPath] = useState("");
@@ -33,6 +33,22 @@ export default function VideoInsight({ linkId, kind, notify }) {
     try { setView(await api.links.video(linkId)); } catch { /* the page keeps working without it */ }
   }, [linkId]);
   useEffect(() => { load(); }, [load]);
+  // #/link/<id>?segment=<n> (a transcript passage of the memory): open the transcript on that segment, once.
+  const [activeSegment, setActiveSegment] = useState(null);
+  const segmentShown = useRef(false);
+  useEffect(() => {
+    const index = Number(segment);
+    if (segmentShown.current || segment == null || segment === "" || !Number.isInteger(index)) return;
+    if (!(view?.transcript?.segments || []).some((s) => s.index === index)) return;
+    segmentShown.current = true;
+    setFilter("");
+    setOpen(true);
+    setActiveSegment(index);
+  }, [segment, view]);
+  useEffect(() => {
+    if (activeSegment == null || !open) return;
+    segRefs.current[activeSegment]?.scrollIntoView({ block: "center", behavior: "instant" });
+  }, [activeSegment, open]);
   useEffect(() => {
     if (!view || !["queued", "running"].includes(view.status)) return undefined;
     const t = setInterval(load, 2000);
@@ -111,7 +127,8 @@ export default function VideoInsight({ linkId, kind, notify }) {
           {open && (
             <ol className="mt-3 max-h-[420px] space-y-1 overflow-y-auto" data-testid="transcript">
               {shown.map((s) => (
-                <li key={s.index} ref={(el) => { segRefs.current[s.index] = el; }} className="flex gap-3 text-[14px]">
+                <li key={s.index} ref={(el) => { segRefs.current[s.index] = el; }} className={activeSegment === s.index ? "flex gap-3 text-[14px] reader-paragraph-active" : "flex gap-3 text-[14px]"}
+                  aria-current={activeSegment === s.index ? "true" : undefined} data-segment={s.index}>
                   <span className="help w-[52px] shrink-0 text-right tabular-nums">{s.time}</span>
                   <span>{s.text}</span>
                 </li>

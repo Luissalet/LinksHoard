@@ -120,6 +120,7 @@ dialog::backdrop { background: #16223055; }
 .article-answer-warning { color: var(--hoard-text); font-size: 14px; line-height: 1.6; }
 .reader-paragraph { scroll-margin-top: 160px; }
 .reader-paragraph-active { background: var(--highlight-bg); color: var(--ink); }
+.reader-highlight-active { outline: 2px solid var(--hoard-accent); outline-offset: 2px; scroll-margin-top: 160px; }
 .reader-paragraph:focus-visible, .article-citation:focus-visible { outline: 2px solid var(--hoard-accent); outline-offset: 3px; }
 /* Plegar and the bilingual reader */
 .fold-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 16px; max-width: 68ch; }

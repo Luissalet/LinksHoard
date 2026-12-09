@@ -19,3 +19,7 @@ Faustus reads a long saved text (web page, PDF, DOCX, EPUB, arXiv paper) level b
 ## Related across the family
 
 The reader (`client/src/pages/Reader.jsx`) mounts the shared `<hoard-related>` element right after `<ArticleQuestions>` through `client/src/components/FamilyRelated.jsx` (`uri="hoard://links/link/<id>"`, the title, `text-from=".reader-text"`, Spanish); a link without text gets it before the video panels, with its title only. The element is aligned with the reading column (`.family-related`, 68ch). `server/app.js` calls `installRelated(app, { scope: RELATED_SCOPE, excludeApp: "links" })` before `installSpa`, so the page's `scope` is ignored (`RELATED_SCOPE` is `{sphere: "personal"}`, the importer's rule). Tests: `tests/family-related.test.js`.
+
+## Open by URI
+
+`faustus-plugin.json` → `x-family.open` (8 patterns): links, digests and documents open `#/link/<id>`; an article passage (`p-<16 hex>-<n>` or `translation:<lang>:p-…`) adds `?paragraph=` (`Reader.jsx` accepts a paragraph id without `version`: the id already carries the start of the text's version), a digest segment `s<n>` adds `?segment=` (`VideoInsight.jsx` opens the transcript on it) and `hoard://links/highlight/<id>` opens `#/highlight/<id>` (`App.jsx` asks `GET /api/highlights/:id` for its link and goes to `#/link/<link>?highlight=<id>`, marked in the highlights list). Layers, sounds, on-screen text and folds open the reader at the top. Tests: `tests/open-uri.test.js` (runs the Hub's own resolver when the Hub repo sits next to this one).

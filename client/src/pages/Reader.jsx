@@ -6,6 +6,7 @@ import VideoInsight from "../components/VideoInsight.jsx";
 import VideoDigest from "../components/VideoDigest.jsx";
 import ArticleQuestions from "../components/ArticleQuestions.jsx";
 import FamilyRelated from "../components/FamilyRelated.jsx";
+import ReaderStatus from "../components/ReaderStatus.jsx";
 import FamilyLinks, { hasFamilyUri } from "../components/FamilyLinks.jsx";
 import ListenPanel from "../components/ListenPanel.jsx";
 import FoldView, { FOLD_LEVELS } from "../components/FoldView.jsx";
@@ -61,9 +62,12 @@ function HighlightPopover({ rect, onSave, onClose }) {
   );
 }
 
-export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment }) {
+export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment, fromFamily }) {
   const { notify, refresh: refreshApp } = useApp();
   const [link, setLink] = useState(null);
+  const [failure, setFailure] = useState(null);
+  const [arrival, setArrival] = useState("");
+  const heading = useRef(null);
   const [highlights, setHighlights] = useState([]);
   const [fontIdx, setFontIdx] = useState(1);
   const [tagInput, setTagInput] = useState("");
@@ -94,7 +98,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     element?.focus({ preventScroll: true });
     element?.scrollIntoView({ block: "center", behavior: "instant" });
   }, [link?.article_source, notify]);
-  useEffect(() => { focusParagraph(paragraphId, sourceVersion); }, [paragraphId, sourceVersion, focusParagraph]);
+  useEffect(() => {
+    if (!fromFamily) focusParagraph(paragraphId, sourceVersion);
+  }, [fromFamily, paragraphId, sourceVersion, focusParagraph]);
 
   // Plegar: an item of a folded level opens its paragraph in the full text
   const openParagraph = useCallback((id) => { setLevel(1); setPendingFocus(id); }, []);
@@ -122,13 +128,13 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   const [activeHighlight, setActiveHighlight] = useState(null);
   const highlightShown = useRef(false);
   useEffect(() => {
-    if (highlightShown.current || !highlightId || !highlights.some((h) => h.id === highlightId)) return;
+    if (fromFamily || highlightShown.current || !highlightId || !highlights.some((h) => h.id === highlightId)) return;
     highlightShown.current = true;
     setActiveHighlight(highlightId);
     const element = document.getElementById(`highlight-${highlightId}`);
     element?.focus({ preventScroll: true });
     element?.scrollIntoView({ block: "center", behavior: "instant" });
-  }, [highlightId, highlights]);
+  }, [fromFamily, highlightId, highlights]);
   const [foldReload, setFoldReload] = useState(0);
   const addNote = async (paragraphId, text, note) => {
     const created = await run(() => api.highlights.create(linkId, { text, note }), "Nota guardada.");
@@ -137,7 +143,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   };
 
   const load = useCallback(async () => {
-    const data = await api.links.get(linkId);
+    const data = await api.links.get(linkId).catch((error) => { setFailure(error); return null; });
+    if (!data) return;
+    setFailure(null);
     setLink(data);
     setHighlights(data.highlights || []);
     if (!noteState.current.loaded || noteState.current.value === noteState.current.baseline) {
@@ -146,8 +154,28 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     }
     noteState.current.baseline = data.notes || "";
     noteState.current.loaded = true;
-    if (!data.read_at) api.links.read(linkId).then(() => refreshApp()).catch(() => {});
-  }, [linkId, refreshApp]);
+  }, [linkId]);
+
+  useEffect(() => {
+    if (link && !link.read_at && !fromFamily) api.links.read(linkId).then(refreshApp).catch(() => {});
+  }, [link?.id, link?.read_at, fromFamily, linkId, refreshApp]);
+
+  const title = link?.title || link?.url;
+  const missingPlace = Boolean(link && fromFamily && (paragraphId
+    ? !link.article_source.paragraphs.some((paragraph) => paragraph.id === paragraphId)
+    : highlightId && !highlights.some((highlight) => highlight.id === highlightId)));
+  useEffect(() => {
+    if (!fromFamily || !title || missingPlace || segment !== null || (paragraphId && level !== 1)) return;
+    const target = paragraphId ? document.getElementById(paragraphId)
+      : highlightId ? document.getElementById(`highlight-${highlightId}`) : heading.current;
+    if (!target) return;
+    target.setAttribute("data-hoard-arrived", "");
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    setArrival(title);
+    const timeout = setTimeout(() => target.removeAttribute("data-hoard-arrived"), 4000);
+    return () => { clearTimeout(timeout); target.removeAttribute("data-hoard-arrived"); };
+  }, [fromFamily, title, highlightId, paragraphId, segment, level, missingPlace]);
   useEffect(() => { load(); }, [load]);
   useCopilotRefresh(load);
   useEffect(() => {
@@ -270,13 +298,23 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     load();
   };
 
-  if (!link) return <p className="help p-8">Cargando…</p>;
+  if (missingPlace || failure || !link) {
+    return <ReaderStatus failure={missingPlace ? { status: 404 } : failure}
+      retry={() => { setFailure(null); load(); }} />;
+  }
+
+  const copyAddress = async () => {
+    const uri = highlightId ? `hoard://links/highlight/${highlightId}`
+      : paragraphId ? `hoard://links/document/article-${linkId}#${paragraphId}` : `hoard://links/link/${linkId}`;
+    await run(() => navigator.clipboard.writeText(uri), en ? "Address copied." : "Dirección copiada.");
+  };
 
   return (
     <div className="mx-auto max-w-[900px] px-4 py-6 sm:px-8 sm:py-9" onMouseUp={onMouseUp}>
       <a href="#/bandeja" className="btn-link text-[13px]">← Volver</a>
       <header className="mt-3 mb-5">
-        <h1 className="text-[24px] font-semibold leading-tight sm:text-[28px]">{link.title || link.url}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-[24px] font-semibold leading-tight sm:text-[28px] [overflow-wrap:anywhere]">{title}</h1>
+        {arrival && <p className="sr-only" role="status">{en ? "Opened from the family: " : "Abierto desde la familia: "}{arrival}</p>
         <p className="help mt-1 text-[13px]">
           <a href={link.url_original || link.url} target="_blank" rel="noreferrer" className="btn-link">{link.site}</a>
           {link.byline && <> · {link.byline}</>} · {formatDate(link.saved_at)}
@@ -287,6 +325,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           <button type="button" className="btn btn-sm" onClick={toggleArchive} disabled={busy}>{link.archived ? "Desarchivar" : "Archivar"}</button>
           {(link.kind === "video" || link.kind === "audio" || isMediaUrl(link.url)) && <button type="button" className="btn btn-sm" onClick={download} disabled={busy}>⬇ Descargar</button>}
           {link.fetch_status === "failed" && <button type="button" className="btn btn-sm" onClick={refetch} disabled={busy}>Reintentar descarga</button>}
+          <button type="button" className="btn btn-sm" onClick={copyAddress}>
+            {en ? "Copy address" : "Copiar dirección"}
+          </button>
           <button type="button" className="btn btn-sm" onClick={publish} disabled={busy}>
             {en ? "Publish to central memory" : "Publicar en la memoria central"}
           </button>

@@ -110,6 +110,8 @@ select.field { appearance: auto; }
 dialog { border: 0; border-radius: 12px; padding: 24px; max-width: 440px; width: calc(100vw - 32px); box-shadow: 0 24px 70px #16223026; color: var(--ink); }
 dialog::backdrop { background: #16223055; }
 
+[data-hoard-arrived] { outline: 2px solid var(--accent); outline-offset: 4px; }
+
 .reader-text { font-size: 17px; line-height: 1.75; max-width: 68ch; white-space: pre-wrap; }
 .reader-text::selection { background: var(--highlight-bg); }
 .reader-text { overflow-wrap: anywhere; }

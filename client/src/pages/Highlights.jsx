@@ -49,7 +49,7 @@ export default function Highlights() {
           <ul className="divide-y divide-[var(--line)]">
             {result.items.map((item) => (
               <li key={item.id} className="max-w-[70ch] py-3 [overflow-wrap:anywhere]">
-                <a className="btn-link font-semibold" href={`#/highlight/${encodeURIComponent(item.id)}`}>{item.title}</a>
+                <a className="btn-link font-semibold" href={`#/highlight/${encodeURIComponent(item.id)}?family=1`}>{item.title}</a>
                 <blockquote className="mt-1 whitespace-pre-wrap">{item.text}</blockquote>
                 {item.note && <p className="help mt-1 whitespace-pre-wrap">{item.note}</p>}
               </li>

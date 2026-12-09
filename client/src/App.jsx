@@ -7,6 +7,7 @@ import Todo from "./pages/Todo.jsx";
 import Archivados from "./pages/Archivados.jsx";
 import Favoritos from "./pages/Favoritos.jsx";
 import Reader from "./pages/Reader.jsx";
+import ReaderStatus from "./components/ReaderStatus.jsx";
 import Highlights from "./pages/Highlights.jsx";
 import Ajustes from "./pages/Ajustes.jsx";
 import Vigia from "./pages/Vigia.jsx";
@@ -54,16 +55,22 @@ function Icon({ d }) {
 }
 
 /** #/highlight/<id> (what a hoard://links/highlight/<id> URI opens): finds the highlight's link and opens its reader on it. */
-function HighlightJump({ highlightId }) {
-  const [missing, setMissing] = useState(false);
+function HighlightJump({ highlightId, fromFamily }) {
+  const [failure, setFailure] = useState(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let live = true;
     api.highlights.get(highlightId)
-      .then((h) => { if (live) window.location.replace(`#/link/${encodeURIComponent(h.link_id)}?highlight=${encodeURIComponent(h.id)}`); })
-      .catch(() => { if (live) setMissing(true); });
+      .then((h) => {
+        if (!live) return;
+        const params = new URLSearchParams({ highlight: h.id });
+        if (fromFamily) params.set("family", "1");
+        window.location.replace(`#/link/${encodeURIComponent(h.link_id)}?${params}`);
+      })
+      .catch((error) => { if (live) setFailure(error); });
     return () => { live = false; };
-  }, [highlightId]);
-  return <p className="help p-8" role={missing ? "alert" : "status"}>{missing ? "Ese subrayado ya no existe." : "Buscando el subrayado…"}</p>;
+  }, [highlightId, fromFamily, attempt]);
+  return <ReaderStatus failure={failure} retry={() => { setFailure(null); setAttempt(attempt + 1); }} />;
 }
 
 export default function App() {
@@ -101,8 +108,8 @@ export default function App() {
   const value = useMemo(() => ({ ...(state || {}), ready: !!state, refresh, notify }), [state, refresh, notify]);
 
   const readerMatch = route.match(/^link\/([^?]+)(?:\?(.*))?$/);
-  const readerQuery = new URLSearchParams(readerMatch?.[2] || "");
-  const highlightMatch = route.match(/^highlight\/([^?/]+)$/);
+  const highlightMatch = route.match(/^highlight\/([^?/]+)(?:\?(.*))?$/);
+  const readerQuery = new URLSearchParams(readerMatch?.[2] || highlightMatch?.[2] || "");
   const page = PAGES.find((p) => p.path === route.split("?")[0]) || PAGES[0];
   const Component = readerMatch ? Reader : highlightMatch ? HighlightJump : page.component;
   const activePath = readerMatch || highlightMatch ? null : page.path;
@@ -145,8 +152,8 @@ export default function App() {
               No se pudo cargar el estado: {error}. <button type="button" className="btn-link" onClick={refresh}>Reintentar</button>
             </div>
           )}
-          {state ? <Component key={readerMatch?.[1] || route} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")}
-            highlightId={highlightMatch ? decodeURIComponent(highlightMatch[1]) : readerQuery.get("highlight")} segment={readerQuery.get("segment")} /> : !error && <p className="help p-8">Cargando…</p>}
+          {state ? <Component key={readerMatch?.[1] || route} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")} fromFamily={readerQuery.get("family") === "1"}
+            highlightId={highlightMatch ? highlightMatch[1] : readerQuery.get("highlight")} segment={readerQuery.get("segment")} /> : !error && <p className="help p-8">Cargando…</p>}
         </main>
       </div>
       <ListenBar />

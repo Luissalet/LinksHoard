@@ -6,8 +6,10 @@
 //
 // `knowledge.match` says how Mopple is asked:
 // - `strict` (default) behaves like the local search. Mopple is asked with match "all" (every content word in the item or in one fragment;
-//   meaning and graph links only reorder, they never add a hit) and order "recent", page after page (offset) until the whole list is read
-//   (at most HITS_MAX hits, else the local answer is served). The candidate links are then checked against the local index with the local
+//   meaning and graph links only reorder, they never add a hit) and order "recent", PAGE_MAX hits per call (offset) until the whole list is
+//   read (at most HITS_MAX hits, else the local answer is served). Fragments the local search never reads (digest layers, sound labels,
+//   on-screen text, folds, translations: DERIVED_LOCATORS) are left out by Mopple itself (`locator_prefix_not`), so a link found only
+//   through them is not listed and fewer hits are read; the link items and the article and transcript fragments stay. The candidate links are then checked against the local index with the local
 //   rules (the exact phrase in the link's own fields or in one transcript segment), which drops what Mopple indexes and the local search
 //   does not (digest layers, on-screen text, sound labels, folds, translations) and the words that are not the phrase. They are ordered
 //   by the local saved date, newest first, and the caller's offset and limit cut the page. Because the local answer is already computed,
@@ -24,23 +26,21 @@
 import { z } from "zod";
 import * as links from "./links.js";
 import { getSetting, setSetting } from "./db.js";
-import { getBackend, setBackend, BACKENDS, hitsOf, recallFor, resolve, summary as shadowSummary } from "./mopple-shadow.js";
+import { getBackend, setBackend, BACKENDS, hitsOf, laneOf, recallFor, resolve, summary as shadowSummary } from "./mopple-shadow.js";
 
 export { setBackend };
 
 export const TIMEOUT_MS = 2500; // longer than this (all pages together) and the local answer is served
-export const WINDOW_MAX = 100; // Mopple's own maximum per recall
+export const WINDOW_MAX = 100; // Mopple's own maximum per classic recall (semantic)
+export const PAGE_MAX = 500; // Mopple's maximum per paged recall (strict): one call for most searches
+// Locator prefixes of the fragments Mopple's importer derives from a link (layer:, sound a<n>, on-screen text v<n>, fold:, translation:);
+// article paragraphs (p-...) and the transcript (s<n>, transcript) are the source's own text and stay.
+export const DERIVED_LOCATORS = Object.freeze(["layer:", "a", "v", "fold:", "translation:"]);
 export const HITS_MAX = 1000; // strict: more hits than this and the local answer is served (`wide`)
 export const MATCH_SETTING = "knowledge.match";
 export const MATCH_MODES = ["strict", "semantic"];
-const URL_LIKE = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S*$/i;
-const WORD = /[\p{L}\p{N}]/u;
-
-/** Whether Mopple can answer this query the way the local search would (see the file header). */
-export function eligible(q) {
-  const text = String(q ?? "").trim();
-  return !!text && WORD.test(text) && !URL_LIKE.test(text) && !text.includes('"');
-}
+/** Whether Mopple can answer this query the way the local search would (see the file header): the `text` lane of mopple-shadow.js. */
+export const eligible = (q) => laneOf(q) === "text";
 
 /** The configured match mode; anything unknown reads as `strict`. */
 export function getMatchMode() {
@@ -107,12 +107,13 @@ export class MoppleRead {
     return envelope;
   }
 
-  /** strict: every page of match "all", order "recent"; the hits, or `wide` past hitsMax. */
+  /** strict: every page of match "all", order "recent", derived fragments left out; the hits, or `wide` past hitsMax. */
   async allHits(q) {
     const hits = [];
     let calls = 0;
     for (;;) {
-      const envelope = await this.recallOnce(q, WINDOW_MAX, { match: "all", order: "recent", offset: hits.length });
+      const envelope = await this.recallOnce(q, PAGE_MAX, { match: "all", order: "recent", offset: hits.length,
+        locator_prefix_not: [...DERIVED_LOCATORS] });
       calls++;
       const page = hitsOf(envelope);
       hits.push(...page);

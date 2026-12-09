@@ -3,12 +3,14 @@
 // `knowledge.backend` is `local` (default: nothing here runs: one setting read per search, no timer, no network, no file), `shadow` (the local
 // answer is returned unchanged and the same question is asked to Mopple in a background worker, only to compare) or `mopple` (Mopple answers:
 // see mopple-read.js; no comparison runs). The comparison log holds ids, counts and timings only, never titles, URLs or text.
+// Every row names its `lane` (laneOf: `text`, `phrase`, `url`, `symbols`) and its `local_recall` (the share of the local first page the
+// central answer also lists; null when the local page is empty or the call failed).
 import fs from "node:fs";
 import { createHash } from "node:crypto";
 import path from "node:path";
 import { z } from "zod";
 import { getSetting, setSetting, dataDir } from "./db.js";
-import { callTool, OWNERS } from "./hoard-commons/fam-services.js";
+import { knowRecall } from "./hoard-commons/fam-services.js";
 
 export const SETTING = "knowledge.backend";
 export const BACKENDS = ["local", "shadow", "mopple"];
@@ -26,6 +28,18 @@ export const SCOPE = { sphere: "personal" };
 export const KINDS = ["link", "digest", "document"];
 const ITEM_URI = /^hoard:\/\/links\/(?:link|digest)\/([A-Za-z0-9_-]+)$/;
 const DOCUMENT_URI = /^hoard:\/\/links\/document\/(?:article|digest)-([A-Za-z0-9_-]+)$/;
+export const LANES = ["text", "phrase", "url", "symbols"];
+const URL_LIKE = /^(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S*$/i;
+const WORD = /[\p{L}\p{N}]/u;
+
+/** The kind of search_links query: `symbols` (no letter or digit), `url` (a link, looked for as a literal phrase), `phrase` (holds a
+ * double quote) or `text` (words; the only lane Mopple can answer the local way, see mopple-read.js). */
+export function laneOf(q) {
+  const text = String(q ?? "").trim();
+  if (!text || !WORD.test(text)) return "symbols";
+  if (URL_LIKE.test(text)) return "url";
+  return text.includes('"') ? "phrase" : "text";
+}
 
 /** The local link id a Mopple URI stands for, or null when it is not one of the shapes above. */
 export function linkIdOf(uri) {
@@ -71,12 +85,13 @@ export function setBackend(input) {
   return backend;
 }
 
-/** One call to Mopple's recall, restricted to what Links imported. `extra` adds paged-recall arguments (match, order, offset), passed as
- * they are (the shared knowRecall client does not carry them). { ok, result } or { ok: false, kind, error }; may reject. */
+/** One call to Mopple's recall through the shared client (knowRecall), restricted to what Links imported. `extra` adds paged-recall
+ * arguments: `match`, `order` and `offset` as the client's named options, anything else (`locator_prefix_not`, ...) through its
+ * `options`. { ok, result } or { ok: false, kind, error }. */
 async function defaultRecall(query, limit, timeoutMs, extra = undefined) {
-  const res = await callTool(OWNERS.know, "mopple_recall",
-    { query, scope: SCOPE, kinds: KINDS, limit, source_app: "links", ...(extra || {}) }, { timeoutS: timeoutMs / 1000 });
-  return res.ok ? { ok: true, result: res.data } : { ok: false, kind: res.kind, error: res.error };
+  const { match, order, offset, ...options } = extra || {};
+  return knowRecall(query, { scope: SCOPE, kinds: KINDS, limit, sourceApp: "links", match, order, offset,
+    options: Object.keys(options).length ? options : undefined, timeoutS: timeoutMs / 1000 });
 }
 
 export function hitsOf(envelope) {
@@ -106,11 +121,11 @@ export class Shadow {
   }
 
   /** Queue one comparison. Never blocks, never throws; false when the queue is full (counted as dropped). */
-  submit(query, localIds, localMs, { filtered = false, limit = 10 } = {}) {
+  submit(query, localIds, localMs, { filtered = false, limit = 10, lane = null } = {}) {
     try {
       if (this.pending.length >= this.queueSize) { this.stats.dropped++; return false; }
       this.pending.push({ query: String(query), local: localIds.map(String), localMs: Math.round(localMs * 10) / 10, filtered: !!filtered,
-        k: Math.max(1, Math.trunc(limit) || 1), ts: this.clock() });
+        k: Math.max(1, Math.trunc(limit) || 1), ts: this.clock(), lane: LANES.includes(lane) ? lane : laneOf(query) });
       if (!this.running) { this.running = true; setImmediate(() => this.pump()); }
       return true;
     } catch { return false; }
@@ -152,13 +167,17 @@ export class Shadow {
       unmapped = found.unmapped;
     }
     let overlap = null;
+    let localRecall = null;
     if (!error) {
+      const both = job.local.filter((id) => mopple.includes(id)).length;
       const union = Math.max(job.local.length, mopple.length);
-      overlap = union === 0 ? 1 : Math.round((job.local.filter((id) => mopple.includes(id)).length / union) * 10000) / 10000;
+      overlap = union === 0 ? 1 : Math.round((both / union) * 10000) / 10000;
+      if (job.local.length) localRecall = Math.round((both / job.local.length) * 10000) / 10000;
     }
     const fp = queryFingerprint(job.query);
     this.append({
-      ts: Math.round(job.ts) / 1000, query_sha: fp.sha, query_len: fp.len, filtered: job.filtered, local_ids: job.local, mopple_ids: mopple, overlap_at_k: overlap, k: job.k,
+      ts: Math.round(job.ts) / 1000, query_sha: fp.sha, query_len: fp.len, filtered: job.filtered, lane: job.lane, local_ids: job.local, mopple_ids: mopple,
+      overlap_at_k: overlap, local_recall: localRecall, k: job.k,
       missing_in_mopple: error ? [] : job.local.filter((id) => !mopple.includes(id)), missing_in_local: mopple.filter((id) => !job.local.includes(id)),
       unmapped_mopple_uris: unmapped, local_ms: job.localMs, mopple_ms: moppleMs, error,
     });
@@ -216,7 +235,7 @@ function shadowFor(dir) {
 export function observeSearch({ query, ids, limit, localMs, filtered = false }) {
   try {
     if (effective(getBackend()) !== "shadow") return false;
-    return shadowFor(dataDir()).submit(query, ids, localMs, { filtered, limit });
+    return shadowFor(dataDir()).submit(query, ids, localMs, { filtered, limit, lane: laneOf(query) });
   } catch { return false; }
 }
 

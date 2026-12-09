@@ -78,6 +78,21 @@ beforeEach(() => {
   fs.rmSync(logFile(), { force: true });
 });
 
+test("strict: one paged call of 500 leaves out exactly the derived fragment families", () => {
+  assert.equal(read.PAGE_MAX, 500);
+  const derived = (locator) => read.DERIVED_LOCATORS.some((prefix) => locator.startsWith(prefix));
+  for (const own of ["p-0123456789abcdef-3", "s12", "transcript"]) assert.equal(derived(own), false, own);
+  for (const made of ["layer:card", "a4", "v17", "fold:es:2", "translation:en:p-0123456789abcdef-3"]) assert.equal(derived(made), true, made);
+  assert.ok(Object.isFrozen(read.DERIVED_LOCATORS));
+});
+
+test("eligible is the text lane of the shadow", () => {
+  for (const [q, lane] of [["quokka word", "text"], ['"quokka word"', "phrase"], ["https://example.com/x", "url"], ["www.example.com", "url"], ["!!", "symbols"], ["  ", "symbols"]]) {
+    assert.equal(shadow.laneOf(q), lane, q);
+    assert.equal(read.eligible(q), lane === "text", q);
+  }
+});
+
 test("strict: asks for every word, newest first, and answers exactly as the local search", async () => {
   const local = await localAnswer("quokkaword", 30);
   assert.equal(local.total, 3);
@@ -88,8 +103,8 @@ test("strict: asks for every word, newest first, and answers exactly as the loca
   const answer = await search("quokkaword", 30);
   assert.deepEqual(answer, local);
   assert.equal(fake.calls.length, 1);
-  assert.deepEqual([fake.calls[0].query, fake.calls[0].limit, fake.calls[0].timeoutMs], ["quokkaword", read.WINDOW_MAX, read.TIMEOUT_MS]);
-  assert.deepEqual(fake.calls[0].extra, { match: "all", order: "recent", offset: 0 });
+  assert.deepEqual([fake.calls[0].query, fake.calls[0].limit, fake.calls[0].timeoutMs], ["quokkaword", read.PAGE_MAX, read.TIMEOUT_MS]);
+  assert.deepEqual(fake.calls[0].extra, { match: "all", order: "recent", offset: 0, locator_prefix_not: ["layer:", "a", "v", "fold:", "translation:"] });
   const k = await knowledge();
   assert.deepEqual([k.backend, k.effective, k.match, k.served_by_mopple, k.fallbacks, k.last_fallback_reason, k.local_only, k.timeout_s, k.last_mopple_calls],
     ["mopple", "mopple", "strict", 1, 0, "", 0, 2.5, 1]);

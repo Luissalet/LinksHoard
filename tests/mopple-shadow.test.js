@@ -137,8 +137,31 @@ test("the log holds ids, counts and timings only", async () => {
   assert.ok(!text.includes("zebraquark"), "query text persisted");
   assert.equal(rows()[0].query_sha, createHash("sha256").update("zebraquark").digest("hex").slice(0, 12));
   for (const leak of ["SecretTitle", "secret body", "example.com", "Hit Title", "hit body", "secret.example"]) assert.ok(!text.includes(leak), leak);
-  assert.deepEqual(Object.keys(rows()[0]), ["ts", "query_sha", "query_len", "filtered", "local_ids", "mopple_ids", "overlap_at_k", "k", "missing_in_mopple",
-    "missing_in_local", "unmapped_mopple_uris", "local_ms", "mopple_ms", "error"]);
+  assert.deepEqual(Object.keys(rows()[0]), ["ts", "query_sha", "query_len", "filtered", "lane", "local_ids", "mopple_ids", "overlap_at_k", "local_recall", "k",
+    "missing_in_mopple", "missing_in_local", "unmapped_mopple_uris", "local_ms", "mopple_ms", "error"]);
+  assert.equal(rows()[0].lane, "text");
+});
+
+test("each row names its lane and the share of the local page the central answer holds", async () => {
+  setSetting("knowledge.backend", "shadow");
+  const out = await search("zebraquark");
+  const local = out.result?.items ?? out.items ?? [];
+  assert.ok(local.length >= 2);
+  await shadow.currentShadow()?.drain();
+  fs.rmSync(logFile(), { force: true });
+  const first = local[0]?.id;
+  shadow.configureForTests({ recall: async () => ({ ok: true, result: { hits: first ? [hit(uriOf.link(first))] : [] } }), timeoutMs: 200 });
+  await search("zebraquark");
+  await shadow.currentShadow().drain();
+  shadow.configureForTests({ recall: async () => ({ ok: false, kind: "timeout" }), timeoutMs: 200 });
+  await search('"zebraquark"');
+  await shadow.currentShadow().drain();
+  const [found, failed] = rows();
+  assert.equal(found.lane, "text");
+  assert.equal(found.local_recall, Math.round((1 / local.length) * 10000) / 10000);
+  assert.equal(failed.lane, "phrase");
+  assert.equal(failed.local_recall, null);
+  assert.equal(failed.error, "timeout");
 });
 
 test("the flag is validated, defaults to local and is reported by /api/health and /api/settings", async () => {

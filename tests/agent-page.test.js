@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import { bootServer } from "./helpers.js";
 import * as links from "../server/links.js";
 import { db } from "../server/db.js";
-import { fitItems, CAP_BYTES } from "../server/agent-routes.js";
+import { CAP_BYTES, fitSpec } from "../server/agent-routes.js";
+import { fitItems as sharedFitItems } from "../server/hoard-commons/express.js";
+
+// What makeAgentRoutes does with a tool's fitItems setting (fitSpec), called directly.
+const fitItems = (name, args, result) => sharedFitItems(result, { ...fitSpec(name), keys: ["items"], limit: CAP_BYTES, args, tool: name });
 
 let s;
 const N = 72;
@@ -78,4 +82,10 @@ test("fitItems: other tools are cut with a plain notice; answers that fit pass u
   const small = { items: [{ a: 1 }], total: 1 };
   assert.equal(fitItems("search_links", {}, small), small);
   assert.equal(fitItems("search_links", {}, null), null);
+});
+
+test("every tool carries the shared fitItems setting; only the paging tools name their paging argument", () => {
+  assert.deepEqual(fitSpec("search_links"), { keys: "items", paging: { arg: "offset", next: "next_offset" } });
+  assert.deepEqual(fitSpec("list_links"), { keys: "items", paging: { arg: "cursor", next: "next_cursor" } });
+  assert.deepEqual(fitSpec("get_link"), { keys: "items", paging: null });
 });

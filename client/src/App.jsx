@@ -152,7 +152,7 @@ export default function App() {
               No se pudo cargar el estado: {error}. <button type="button" className="btn-link" onClick={refresh}>Reintentar</button>
             </div>
           )}
-          {state ? <Component key={readerMatch?.[1] || route} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")} fromFamily={readerQuery.get("family") === "1"}
+          {state ? <Component key={readerMatch?.[1] || route} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")} fromFamily={readerQuery.get("family") === "1"} returnTo={readerQuery.get("from")}
             highlightId={highlightMatch ? highlightMatch[1] : readerQuery.get("highlight")} segment={readerQuery.get("segment")} /> : !error && <p className="help p-8">Cargando…</p>}
         </main>
       </div>

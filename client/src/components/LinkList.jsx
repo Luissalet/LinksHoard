@@ -28,6 +28,7 @@ export default function LinkList({ title, description, state, showSave = false, 
   const [items, setItems] = useState(null);
   const [failure, setFailure] = useState(false);
   const [cursor, setCursor] = useState(0);
+  const cursorParam = useQueryParam("cursor");
   const [result, setResult] = useState(null);
   const requestId = useRef(0);
   const en = document.documentElement.lang.startsWith("en");
@@ -37,6 +38,7 @@ export default function LinkList({ title, description, state, showSave = false, 
   const [site, setSite] = useState(siteParam);
   useEffect(() => { setCursor(0); setQ(queryParam); }, [queryParam]);
   useEffect(() => { setCursor(0); setSite(siteParam); }, [siteParam]);
+  useEffect(() => { setCursor(Math.max(0, Math.floor(Number(cursorParam)) || 0)); }, [cursorParam]);
   const [sites, setSites] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [batch, setBatch] = useState(null);
@@ -82,7 +84,16 @@ export default function LinkList({ title, description, state, showSave = false, 
     return () => clearInterval(t);
   }, [items, load]);
 
-  const open = useCallback((link) => { window.location.hash = `#/link/${link.id}`; }, []);
+  const open = useCallback((link) => {
+    const path = window.location.hash.split("?")[0] || "#/bandeja";
+    const filters = new URLSearchParams();
+    if (q) filters.set("q", q);
+    if (site) filters.set("site", site);
+    if (tagParam) filters.set("tag", tagParam);
+    if (cursor) filters.set("cursor", cursor);
+    const from = filters.size ? `${path}?${filters}` : path;
+    window.location.hash = `#/link/${link.id}?${new URLSearchParams({ from })}`;
+  }, [q, site, tagParam, cursor]);
   const toggleRead = useCallback(async (link) => {
     await run(() => (link.read_at ? api.links.unread(link.id) : api.links.read(link.id)));
     load(); refresh();

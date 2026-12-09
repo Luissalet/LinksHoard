@@ -62,7 +62,7 @@ function HighlightPopover({ rect, onSave, onClose }) {
   );
 }
 
-export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment, fromFamily }) {
+export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment, fromFamily, returnTo }) {
   const { notify, refresh: refreshApp } = useApp();
   const [link, setLink] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -323,7 +323,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
 
   return (
     <div className="mx-auto max-w-[900px] px-4 py-6 sm:px-8 sm:py-9" onMouseUp={onMouseUp}>
-      <a href="#/bandeja" className="btn-link text-[13px]">← Volver</a>
+      <a href={returnTo?.startsWith("#/") ? returnTo : "#/bandeja"} className="btn-link text-[13px]">{en ? "← Back" : "← Volver"}</a>
       <header className="mt-3 mb-5">
         <h1 ref={heading} tabIndex={-1} className="text-[24px] font-semibold leading-tight sm:text-[28px] [overflow-wrap:anywhere]">{title}</h1>
         {arrival && <p className="sr-only" role="status">{en ? "Opened from the family: " : "Abierto desde la familia: "}{arrival}</p>}

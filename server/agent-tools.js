@@ -6,6 +6,7 @@ import { z } from "zod";
 import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
+import { importInput, runImport } from "./imports.js";
 import { importTranscript } from "./transcript.js";
 import * as watches from "./watches.js";
 import * as media from "./media.js";
@@ -148,6 +149,14 @@ export const TOOLS = [
       if (!existing) enqueueFetch(link.id, link.url);
       await waitForFetch(link.id, 10_000);
       return { ...present(links.getLink(link.id)), existing };
+    }),
+
+  tool("import_links",
+    "Save a list of URLs or bookmark HTML into the library and fetch their text in the background. Repeated URLs keep their existing records.\nSinónimos: guardar varios enlaces, importar marcadores",
+    importInput, { idempotentHint: true },
+    (input) => {
+      const result = runImport(input);
+      return { ...result, links: result.links.map((link) => ({ id: link.id, url: link.url, uri: `hoard://links/link/${link.id}` })) };
     }),
 
   tool("list_links",

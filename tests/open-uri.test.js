@@ -23,6 +23,7 @@ const CASES = [
   ["hoard://links/document/digest-abc_1", "layer:card", "/#/link/abc_1?family=1"],
   ["hoard://links/document/digest-abc_1", "v3", "/#/link/abc_1?family=1"],
   ["hoard://links/digest/abc_1", null, "/#/link/abc_1?family=1"],
+  ["hoard://links/collection/c_2", null, "/#/colecciones/c_2?family=1"],
   ["hoard://links/highlight/h_9", null, "/#/highlight/h_9?family=1"],
 ];
 
@@ -58,7 +59,7 @@ test("every declared pattern is valid for the Hub", (t) => {
   if (!answer) return;
   assert.deepEqual(answer.errors, []);
   assert.equal(answer.patterns, manifest["x-family"].open.length);
-  assert.equal(answer.patterns, 8);
+  assert.equal(answer.patterns, 9);
 });
 
 test("each URI the memory holds opens the exact reader place", (t) => {

@@ -6,6 +6,7 @@ import VideoInsight from "../components/VideoInsight.jsx";
 import VideoDigest from "../components/VideoDigest.jsx";
 import ArticleQuestions from "../components/ArticleQuestions.jsx";
 import FamilyRelated from "../components/FamilyRelated.jsx";
+import CollectionPicker from "../components/CollectionPicker.jsx";
 import FindInReading from "../components/FindInReading.jsx";
 import LinkedReadingReferences from "../components/LinkedReadingReferences.jsx";
 import FamilyReadingOrigins from "../components/FamilyReadingOrigins.jsx";
@@ -95,6 +96,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   const [markingPoint, setMarkingPoint] = useState(false);
   const [referencesOpen, setReferencesOpen] = useState(false);
   const [findOpen, setFindOpen] = useState(false);
+  const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [passages, setPassages] = useState(null);
   const [passagesFailed, setPassagesFailed] = useState(false);
   const [passageBusy, setPassageBusy] = useState(false);
@@ -493,6 +495,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           {link.content_text && <button type="button" className="btn btn-sm" aria-expanded={findOpen} onClick={() => setFindOpen(!findOpen)}>
             {en ? "Find in text" : "Buscar en el texto"}
           </button>}
+          <button type="button" className="btn btn-sm" aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(!collectionsOpen)}>
+            {en ? "Add to collection" : "Añadir a colección"}
+          </button>
           <div className="ml-auto flex items-center gap-1">
             <span className="help text-[11px]">Tamaño de letra</span>
             {FONT_SIZES.map((size, i) => (
@@ -523,6 +528,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
         <ReadingDeliveries linkId={linkId} passages={passages || []} en={en} />
       </section>}
 
+      {collectionsOpen && <CollectionPicker linkId={linkId} en={en} notify={notify} />}
       {findOpen && <FindInReading linkId={linkId} en={en} notify={notify} onOpen={jumpToMatch} />}
       {referencesOpen && <LinkedReadingReferences linkId={linkId} en={en} notify={notify} />}
       {link.family_origins?.length > 0 && <FamilyReadingOrigins items={link.family_origins} en={en} notify={notify} />}

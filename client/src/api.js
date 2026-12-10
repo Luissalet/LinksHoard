@@ -18,6 +18,12 @@ const qs = (params) => {
 
 export const api = {
   state: () => request("GET", "/api/state"),
+  collections: () => request("GET", "/api/collections"),
+  collection: (id) => request("GET", `/api/collections/${id}`),
+  createCollection: (data) => request("POST", "/api/collections", data),
+  editCollection: (id, data) => request("PATCH", `/api/collections/${id}`, data),
+  removeCollection: (id) => request("DELETE", `/api/collections/${id}`),
+  changeCollection: (id, link, action) => request("POST", `/api/collections/${id}/entries`, { id: link, action }),
   findFamilyReferences: (q) => request("GET", `/api/family/references${qs({ q })}`),
   readingQueue: () => request("GET", "/api/reading-queue"),
   changeReadingQueue: (id, action) => request("POST", "/api/reading-queue", { id, action }),

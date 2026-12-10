@@ -6,6 +6,7 @@ import { z } from "zod";
 import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
+import { collections, getCollection, createCollection, editCollection, deleteCollection, changeCollection, collectionInput, collectionEntryInput } from "./reading-collections.js";
 import { findInReading, readingSearchInput } from "./reading-search.js";
 import { readingReferences, linkReadingReference, unlinkReadingReference, findFamilyReferences, referenceInput } from "./reading-references.js";
 import { readingQueue, changeReadingQueue, readingQueueInput } from "./reading-queue.js";
@@ -215,6 +216,19 @@ export const TOOLS = [
   tool("family_delivery_get",
     "Read the receipt for a family reading delivery by its request ID.\nSinónimos: recibo de una lectura, consultar una referencia recibida",
     z.object({ request_id: z.string() }), RO, ({ request_id }) => familyReadingReceipt(request_id)),
+
+  tool("reading_collections",
+    "Organize named collections of saved readings.\nList collections, open one by ID, create or edit its name, or add, remove and reorder its entries. Deleting the collection leaves the readings in the library.\nSinónimos: colecciones de lecturas, agrupar enlaces, crear colección, ordenar lecturas",
+    z.object({ id: z.string().optional(), create: collectionInput.optional(), edit: collectionInput.partial().optional(),
+      entry: collectionEntryInput.optional(), remove: z.boolean().optional() }), {},
+    ({ id, create, edit, entry, remove }) => {
+      if (create) return createCollection(create);
+      if (!id) return collections();
+      if (edit) return editCollection(id, edit);
+      if (entry) return changeCollection(id, entry);
+      if (remove) return deleteCollection(id);
+      return getCollection(id) || fail("No existe la colección.", { status: 404 });
+    }),
 
   tool("find_in_reading",
     "Find a phrase within one saved article or its stored translations.\nReturns matching paragraphs in reading order with exact family locators. Search ignores case and accents.\nSinónimos: buscar dentro del artículo, localizar en el texto, encontrar en traducciones",

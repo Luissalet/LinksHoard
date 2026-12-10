@@ -20,6 +20,7 @@ It runs as its own Hoard with its own server, port, data folder and MCP bridge. 
 - The paginated library filters by site, tag and favourite. Returning from the reader restores the search, filters and page. Save a named search to reopen its section, query, site and tag from any library list. Select several links to add tags, change reading state, archive or restore them from the list.
 - Full-text search (SQLite FTS5, with an automatic `LIKE` fallback) over title, description, text, notes, tags and video transcripts.
 - Paste a list in the inbox or import a browser bookmarks export (Netscape HTML) in Settings. Existing URLs keep their saved records.
+- **Collections** group readings by topic. Add links from a reading, put them in order and share the collection address.
 - Weekly digest of what was saved since a date, grouped by site.
 - "To read today" suggestions from the saved-but-unread, and reading plans that fit complete unread texts into a minute budget. See [docs/READING_PLAN.md](docs/READING_PLAN.md).
 - **Highlights** finds quotes and notes across saved readings. Edit the note, open the exact quote or copy the results page as Markdown. Returning from a quote restores the notebook search and page. Highlights can still be sent as flashcards.

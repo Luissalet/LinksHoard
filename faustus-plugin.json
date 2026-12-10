@@ -22,6 +22,7 @@
       {"v": 1, "tool": "reading_from_reference", "accepts": ["link", "document", "source", "idea"], "result_kind": "link"}
     ],
     "open": [
+      {"uri": "hoard://links/collection/{id}", "path": "/#/colecciones/{id}?family=1"},
       {"uri": "hoard://links/link/{id}", "path": "/#/link/{id}?family=1"},
       {"uri": "hoard://links/document/article-{id}", "locator": "p-{para}", "path": "/#/link/{id}?paragraph=p-{para}&family=1"},
       {"uri": "hoard://links/document/article-{id}", "locator": "translation:{lang}:p-{para}", "path": "/#/link/{id}?paragraph=p-{para}&translation={lang}&family=1"},

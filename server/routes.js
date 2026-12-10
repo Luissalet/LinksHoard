@@ -4,6 +4,7 @@ import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { mapSite } from "./sitemap.js";
 import { mapInput, startCrawl, getCrawl, listCrawls, cancelCrawl, resumeCrawl, deleteCrawl } from "./sitecrawl.js";
+import { collections, getCollection, createCollection, editCollection, deleteCollection, changeCollection } from "./reading-collections.js";
 import { findInReading } from "./reading-search.js";
 import { readingReferences, linkReadingReference, unlinkReadingReference, findFamilyReferences } from "./reading-references.js";
 import { readingQueue, changeReadingQueue, queuedReading } from "./reading-queue.js";
@@ -86,6 +87,22 @@ export function installRoutes(app, { version, dataDirConfigured }) {
 
   app.post("/api/family/readings", (req, res) => res.json(receiveFamilyReading(req.body || {})));
   app.get("/api/family/readings/:requestId", (req, res) => res.json(familyReadingReceipt(req.params.requestId)));
+
+  app.get("/api/collections", (req, res) => res.json(collections()));
+  app.post("/api/collections", (req, res) => res.status(201).json(createCollection(req.body || {})));
+  app.get("/api/collections/:id", (req, res) => {
+    const result = getCollection(req.params.id);
+    return result ? res.json(result) : notFound(res);
+  });
+  app.patch("/api/collections/:id", (req, res) => {
+    const result = editCollection(req.params.id, req.body || {});
+    return result ? res.json(result) : notFound(res);
+  });
+  app.delete("/api/collections/:id", (req, res) => res.json(deleteCollection(req.params.id)));
+  app.post("/api/collections/:id/entries", (req, res) => {
+    const result = changeCollection(req.params.id, req.body || {});
+    return result ? res.json(result) : notFound(res);
+  });
 
   app.get("/api/links/:id/find", (req, res) => {
     const link = links.getLink(req.params.id);

@@ -378,6 +378,19 @@ const MIGRATIONS = [
     title TEXT NOT NULL,
     UNIQUE(link_id, uri, locator)
   );
+  `,
+  `
+  CREATE TABLE reading_collections (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT ''
+  );
+  CREATE TABLE reading_collection_entries (
+    collection_id TEXT NOT NULL REFERENCES reading_collections(id) ON DELETE CASCADE,
+    link_id TEXT NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    PRIMARY KEY (collection_id, link_id)
+  );
   `,];
 
 // FTS5 is attempted at init(); if the runtime's SQLite build lacks it we fall

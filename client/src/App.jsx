@@ -8,6 +8,7 @@ import Archivados from "./pages/Archivados.jsx";
 import Favoritos from "./pages/Favoritos.jsx";
 import Reader from "./pages/Reader.jsx";
 import ReaderStatus from "./components/ReaderStatus.jsx";
+import Collections from "./pages/Collections.jsx";
 import Highlights from "./pages/Highlights.jsx";
 import Ajustes from "./pages/Ajustes.jsx";
 import Vigia from "./pages/Vigia.jsx";
@@ -23,6 +24,7 @@ const PAGES = [
   { path: "todo", label: "Todo", icon: "M4 6h16M4 12h16M4 18h16", component: Todo },
   { path: "archivados", label: "Archivados", icon: "M3 5h18v4H3zM5 9v10h14V9M10 13h4", component: Archivados },
   { path: "favoritos", label: "Favoritos", icon: "M12 4l2.5 5.5L20 10l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z", component: Favoritos },
+  { path: "colecciones", label: "Colecciones", labelEn: "Collections", icon: "M4 5h6l2 2h8v12H4z", component: Collections },
   { path: "subrayados", label: "Subrayados", labelEn: "Highlights", icon: "M5 18h14M5 14l9-9 4 4-9 9H5z", component: Highlights },
   { path: "vigia", label: "Vigía", icon: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z", component: Vigia },
   { path: "descargas", label: "Descargas", icon: "M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14", component: Descargas },
@@ -111,7 +113,8 @@ export default function App() {
   const readerMatch = route.match(/^link\/([^?]+)(?:\?(.*))?$/);
   const highlightMatch = route.match(/^highlight\/([^?/]+)(?:\?(.*))?$/);
   const readerQuery = new URLSearchParams(readerMatch?.[2] || highlightMatch?.[2] || "");
-  const page = PAGES.find((p) => p.path === route.split("?")[0]) || PAGES[0];
+  const collectionMatch = route.match(/^colecciones\/([^?]+)(?:\?.*)?$/);
+  const page = PAGES.find((p) => p.path === (collectionMatch ? "colecciones" : route.split("?")[0])) || PAGES[0];
   const Component = readerMatch ? Reader : highlightMatch ? HighlightJump : page.component;
   const activePath = readerMatch || highlightMatch ? null : page.path;
 
@@ -154,7 +157,7 @@ export default function App() {
             </div>
           )}
           {state ? <Component key={readerMatch?.[1] || route} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")} fromFamily={readerQuery.get("family") === "1"} returnTo={readerQuery.get("from")} translationLang={readerQuery.get("translation")}
-            highlightId={highlightMatch ? highlightMatch[1] : readerQuery.get("highlight")} segment={readerQuery.get("segment")} /> : !error && <p className="help p-8">Cargando…</p>}
+            highlightId={highlightMatch ? highlightMatch[1] : readerQuery.get("highlight")} segment={readerQuery.get("segment")} collectionId={collectionMatch?.[1]} /> : !error && <p className="help p-8">Cargando…</p>}
         </main>
       </div>
       <ListenBar />

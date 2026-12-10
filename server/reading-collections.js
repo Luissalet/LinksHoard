@@ -1,0 +1,73 @@
+import { z } from "zod";
+import { db, transaction, uid } from "./db.js";
+
+export const collectionInput = z.object({ name: z.string().trim().min(1), description: z.string().trim().optional() });
+export const collectionEntryInput = z.object({ id: z.string(), action: z.enum(["add", "remove", "up", "down"]) });
+
+function present(row) {
+  return { ...row, uri: `hoard://links/collection/${row.id}`, path: `#/colecciones/${encodeURIComponent(row.id)}` };
+}
+
+export function collections() {
+  const rows = db().prepare(`SELECT c.*, count(e.link_id) AS count FROM reading_collections c
+    LEFT JOIN reading_collection_entries e ON e.collection_id = c.id GROUP BY c.id ORDER BY c.rowid DESC`).all();
+  return { items: rows.map(present) };
+}
+
+function get(id) {
+  return db().prepare("SELECT * FROM reading_collections WHERE id = ?").get(id);
+}
+
+export function getCollection(id) {
+  const row = get(id);
+  if (!row) return null;
+  const items = db().prepare(`SELECT l.id, l.title, l.url, l.site, l.excerpt FROM reading_collection_entries e
+    JOIN links l ON l.id = e.link_id WHERE e.collection_id = ? ORDER BY e.position`).all(id);
+  return { ...present(row), items };
+}
+
+export function createCollection(input) {
+  const { name, description = "" } = collectionInput.parse(input);
+  const id = uid();
+  db().prepare("INSERT INTO reading_collections (id, name, description) VALUES (?, ?, ?)").run(id, name, description);
+  return getCollection(id);
+}
+
+export function editCollection(id, input) {
+  const row = get(id);
+  if (!row) return null;
+  const { name = row.name, description = row.description } = collectionInput.partial().parse(input);
+  db().prepare("UPDATE reading_collections SET name = ?, description = ? WHERE id = ?").run(name, description, id);
+  return getCollection(id);
+}
+
+export function deleteCollection(id) {
+  const deleted = db().prepare("DELETE FROM reading_collections WHERE id = ?").run(id).changes > 0;
+  return { deleted };
+}
+
+export function changeCollection(collectionId, input) {
+  const { id, action } = collectionEntryInput.parse(input);
+  const conn = db();
+  if (!get(collectionId) || !conn.prepare("SELECT 1 FROM links WHERE id = ?").get(id)) return null;
+  transaction(() => {
+    if (action === "add") {
+      conn.prepare(`INSERT OR IGNORE INTO reading_collection_entries (collection_id, link_id, position)
+        SELECT ?, ?, coalesce(max(position), 0) + 1 FROM reading_collection_entries WHERE collection_id = ?`)
+        .run(collectionId, id, collectionId);
+    } else if (action === "remove") {
+      conn.prepare("DELETE FROM reading_collection_entries WHERE collection_id = ? AND link_id = ?").run(collectionId, id);
+    } else {
+      const rows = conn.prepare(`SELECT link_id, position FROM reading_collection_entries
+        WHERE collection_id = ? ORDER BY position`).all(collectionId);
+      const index = rows.findIndex((row) => row.link_id === id);
+      const other = rows[index + (action === "up" ? -1 : 1)];
+      if (index >= 0 && other) {
+        const update = conn.prepare("UPDATE reading_collection_entries SET position = ? WHERE collection_id = ? AND link_id = ?");
+        update.run(other.position, collectionId, id);
+        update.run(rows[index].position, collectionId, other.link_id);
+      }
+    }
+  });
+  return getCollection(collectionId);
+}

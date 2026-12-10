@@ -8,6 +8,7 @@ import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
 import { importInput, runImport } from "./imports.js";
 import { publishReading } from "./reading-memory.js";
+import { deliveryInput, deliveryTargets, readingDeliveries, sendDelivery, retryDelivery } from "./reading-deliveries.js";
 import { passageInput, readingPassages, addReadingPassage, removeReadingPassage } from "./reading-passages.js";
 import { fileReading } from "./reading-document.js";
 import { importTranscript } from "./transcript.js";
@@ -213,6 +214,20 @@ export const TOOLS = [
       if (add) return addReadingPassage(link, add) || fail("No se encuentra el origen del pasaje.", { status: 404 });
       if (remove) return removeReadingPassage(id, remove);
       return readingPassages(id);
+    }),
+
+  tool("reading_delivery_targets",
+    "List projects and study notebooks for sending saved passages.\nSinónimos: destinos de pasajes, proyectos y cuadernos disponibles",
+    z.object({ app: deliveryInput.shape.app }), RO, ({ app }) => deliveryTargets(app)),
+
+  tool("reading_deliveries",
+    "Send saved passages and retrieve their family receipts.\nProvide send to deliver the ordered selection. Provide retry with the request ID to recover or retry an earlier delivery. Omit both to list receipts for the reading.\nSinónimos: enviar pasajes, enviar evidencias, recibos de citas",
+    z.object({ id: z.string(), send: deliveryInput.optional(), retry: z.string().optional() }), { idempotentHint: true },
+    ({ id, send, retry }) => {
+      const link = resolveLinkOrFail({ id });
+      if (send) return sendDelivery(link, send);
+      if (retry) return retryDelivery(id, retry);
+      return readingDeliveries(id);
     }),
 
   tool("file_reading",

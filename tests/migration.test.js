@@ -17,13 +17,13 @@ test("migration 7 re-keys the saved links with the shared rules and leaves a key
     insert.run("c", "https://example.com/page", "https://example.com/page/", "example.com", "2026-01-03T00:00:00Z");
     insert.run("d", "https://example.com/older-key", "https://example.com/page/?utm_campaign=y", "example.com", "2026-01-04T00:00:00Z");
     db.prepare("INSERT INTO links (id, url, url_original, site, saved_at) VALUES ('e', 'https://other.org', 'https://other.org', 'other.org', '2026-01-05T00:00:00Z')").run();
-    // go back to before migration 7 (and take migrations 8 to 14, the video, digest, sound, site-crawl, listening and fold tables and the list-watch
-    // columns, away with it so they run again too)
+    // Go back to before migration 7. Drop later tables and columns so those migrations also run again.
     db.exec("ALTER TABLE watches DROP COLUMN check_engine");
     db.exec("ALTER TABLE watches DROP COLUMN list_selector; ALTER TABLE watches DROP COLUMN list_pages");
     db.exec("DROP TABLE link_frames; DROP TABLE link_segments; DROP TABLE link_media; DROP TABLE IF EXISTS link_segments_fts");
     db.exec("DROP TABLE link_visual; DROP TABLE link_digest; DROP TABLE IF EXISTS link_visual_fts");
     db.exec("DROP TABLE link_sounds; DROP TABLE IF EXISTS link_sounds_fts; DROP TABLE crawl_jobs; DROP TABLE link_listen; DROP TABLE link_folds; DROP TABLE link_translations");
+    db.exec("DROP TABLE reading_passage_deliveries; DROP TABLE reading_passages");
     db.prepare("DELETE FROM schema_version WHERE version >= 7").run();
     database.close();
 

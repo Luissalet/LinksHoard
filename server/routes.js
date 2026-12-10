@@ -16,6 +16,7 @@ import { videoSummary } from "./videoinsight.js";
 import { articleSource } from "./article-source.js";
 import { askLink } from "./article-questions.js";
 import { publishReading } from "./reading-memory.js";
+import { deliveryInput, deliveryTargets, readingDeliveries, sendDelivery, retryDelivery } from "./reading-deliveries.js";
 import { readingPassages, addReadingPassage, removeReadingPassage } from "./reading-passages.js";
 import { fileReading } from "./reading-document.js";
 import { resurface, resurfaceSettings, setResurfaceSettings } from "./resurface.js";
@@ -109,6 +110,27 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.delete("/api/links/:id/passages/:passageId", (req, res) => {
     if (!links.getLink(req.params.id)) return notFound(res);
     return res.json(removeReadingPassage(req.params.id, req.params.passageId));
+  });
+
+  app.get("/api/passage-delivery-targets", async (req, res, next) => {
+    try { res.json(await deliveryTargets(req.query.app)); } catch (error) { next(error); }
+  });
+  app.get("/api/links/:id/passage-deliveries", (req, res) => {
+    if (!links.getLink(req.params.id)) return notFound(res);
+    return res.json(readingDeliveries(req.params.id));
+  });
+  app.post("/api/links/:id/passage-deliveries", async (req, res, next) => {
+    try {
+      const link = links.getLink(req.params.id);
+      if (!link) return notFound(res);
+      return res.json(await sendDelivery(link, deliveryInput.parse(req.body || {})));
+    } catch (error) { next(error); }
+  });
+  app.post("/api/links/:id/passage-deliveries/:delivery/retry", async (req, res, next) => {
+    try {
+      const result = await retryDelivery(req.params.id, req.params.delivery);
+      return result ? res.json(result) : notFound(res);
+    } catch (error) { next(error); }
   });
 
   app.post("/api/links/:id/ask", async (req, res, next) => {

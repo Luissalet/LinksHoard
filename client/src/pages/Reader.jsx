@@ -6,6 +6,7 @@ import VideoInsight from "../components/VideoInsight.jsx";
 import VideoDigest from "../components/VideoDigest.jsx";
 import ArticleQuestions from "../components/ArticleQuestions.jsx";
 import FamilyRelated from "../components/FamilyRelated.jsx";
+import ReadingDeliveries from "../components/ReadingDeliveries.jsx";
 import ReadingPassages from "../components/ReadingPassages.jsx";
 import ReaderStatus from "../components/ReaderStatus.jsx";
 import FamilyLinks, { hasFamilyUri } from "../components/FamilyLinks.jsx";
@@ -415,6 +416,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
         <h2 id="reading-passages-title" className="mb-2 text-base font-semibold">{en ? "Selected passages" : "Pasajes seleccionados"}</h2>
         <ReadingPassages en={en} items={passages} failed={passagesFailed} busy={passageBusy} onRetry={getPassages}
           onOpen={openPassage} onRemove={(id) => changePassages(() => api.links.removePassage(linkId, id))} />
+        <ReadingDeliveries linkId={linkId} passages={passages || []} en={en} />
       </section>}
 
       {link.fetch_status !== "pending" && <ListenPanel key={`listen:${linkId}:${link.fetched_at || ""}`} linkId={linkId} notify={notify} />}

@@ -18,6 +18,7 @@ const qs = (params) => {
 
 export const api = {
   state: () => request("GET", "/api/state"),
+  deliveryTargets: (app) => request("GET", `/api/passage-delivery-targets${qs({ app })}`),
   openFamily: (uri, locator) => request("POST", "/api/family/open", { uri, locator, start: true }),
   links: {
     list: (filter) => request("GET", `/api/links${qs(filter)}`),
@@ -25,6 +26,9 @@ export const api = {
     passages: (id) => request("GET", `/api/links/${id}/passages`),
     addPassage: (id, data) => request("POST", `/api/links/${id}/passages`, data),
     removePassage: (id, passage) => request("DELETE", `/api/links/${id}/passages/${passage}`),
+    deliveries: (id) => request("GET", `/api/links/${id}/passage-deliveries`),
+    sendPassages: (id, data) => request("POST", `/api/links/${id}/passage-deliveries`, data),
+    retryDelivery: (id, delivery) => request("POST", `/api/links/${id}/passage-deliveries/${delivery}/retry`),
     fileDocument: (id) => request("POST", `/api/links/${id}/document`),
     publish: (id) => request("POST", `/api/links/${id}/publish`),
     ask: (id, data) => request("POST", `/api/links/${id}/ask`, data),

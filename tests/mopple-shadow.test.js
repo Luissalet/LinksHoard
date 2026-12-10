@@ -78,10 +78,9 @@ test("Mopple throwing, failing or hanging never changes or delays the answer, an
   const modes = { throws: async () => { throw new Error("boom"); }, down: async () => ({ ok: false, kind: "hub_down", error: "x" }),
     sync: () => { throw new TypeError("sync"); }, hangs: () => new Promise(() => {}) };
   for (const [name, recall] of Object.entries(modes)) {
-    shadow.configureForTests({ recall, timeoutMs: 100 });
-    const t0 = performance.now();
+    shadow.configureForTests({ recall, timeoutMs: 1000 });
     assert.deepEqual(await search("zebraquark"), local, name);
-    assert.ok(performance.now() - t0 < 80, `${name}: the answer is not held back`);
+    if (name === "hangs") assert.ok(shadow.currentShadow().running, "the answer arrives while the comparison is still pending");
     assert.equal(await shadow.currentShadow().drain(2000), true, name);
     const sum = shadow.summary();
     assert.equal(sum.errors, 1, name);

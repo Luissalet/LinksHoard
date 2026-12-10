@@ -16,6 +16,7 @@ import { videoSummary } from "./videoinsight.js";
 import { articleSource } from "./article-source.js";
 import { askLink } from "./article-questions.js";
 import { publishReading } from "./reading-memory.js";
+import { readingPassages, addReadingPassage, removeReadingPassage } from "./reading-passages.js";
 import { fileReading } from "./reading-document.js";
 import { resurface, resurfaceSettings, setResurfaceSettings } from "./resurface.js";
 import { digestBusy } from "./videodigest.js";
@@ -94,6 +95,20 @@ export function installRoutes(app, { version, dataDirConfigured }) {
       if (!links.getLink(req.params.id)) return notFound(res);
       res.json(await publishReading(req.params.id));
     } catch (error) { next(error); }
+  });
+
+  app.get("/api/links/:id/passages", (req, res) => {
+    if (!links.getLink(req.params.id)) return notFound(res);
+    return res.json(readingPassages(req.params.id));
+  });
+  app.post("/api/links/:id/passages", (req, res) => {
+    const link = links.getLink(req.params.id);
+    const result = link && addReadingPassage(link, req.body || {});
+    return result ? res.json(result) : notFound(res);
+  });
+  app.delete("/api/links/:id/passages/:passageId", (req, res) => {
+    if (!links.getLink(req.params.id)) return notFound(res);
+    return res.json(removeReadingPassage(req.params.id, req.params.passageId));
   });
 
   app.post("/api/links/:id/ask", async (req, res, next) => {

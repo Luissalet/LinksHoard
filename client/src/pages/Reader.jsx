@@ -6,6 +6,7 @@ import VideoInsight from "../components/VideoInsight.jsx";
 import VideoDigest from "../components/VideoDigest.jsx";
 import ArticleQuestions from "../components/ArticleQuestions.jsx";
 import FamilyRelated from "../components/FamilyRelated.jsx";
+import ReadingPassages from "../components/ReadingPassages.jsx";
 import ReaderStatus from "../components/ReaderStatus.jsx";
 import FamilyLinks, { hasFamilyUri } from "../components/FamilyLinks.jsx";
 import ListenPanel from "../components/ListenPanel.jsx";
@@ -49,14 +50,15 @@ function useTranslation(link, notify) {
   return { lang, items, progress, start, stop };
 }
 
-function HighlightPopover({ rect, onSave, onClose }) {
+function HighlightPopover({ rect, onSave, onClose, onPassage, en }) {
   if (!rect) return null;
   return (
     <div
       className="fixed z-20 flex gap-1 rounded-md border bg-white p-1 shadow-lg"
-      style={{ left: rect.left, top: rect.top - 44, borderColor: "var(--line)" }}
+      style={{ left: Math.max(8, Math.min(rect.left, window.innerWidth - 295)), top: Math.max(8, rect.top - 44), borderColor: "var(--line)" }}
     >
-      <button type="button" className="btn btn-sm btn-primary" onClick={onSave}>Subrayar</button>
+      <button type="button" className="btn btn-sm btn-primary" onClick={onSave}>{en ? "Highlight" : "Subrayar"}</button>
+      {onPassage && <button type="button" className="btn btn-sm" onClick={onPassage}>{en ? "Add passage" : "Añadir pasaje"}</button>}
       <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Cancelar">✕</button>
     </div>
   );
@@ -69,6 +71,17 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   const [arrival, setArrival] = useState("");
   const [relatedCount, setRelatedCount] = useState(0);
   const [documentResult, setDocumentResult] = useState(null);
+  const [passagesOpen, setPassagesOpen] = useState(false);
+  const [passages, setPassages] = useState(null);
+  const [passagesFailed, setPassagesFailed] = useState(false);
+  const [passageBusy, setPassageBusy] = useState(false);
+
+  const getPassages = useCallback(async () => {
+    setPassagesFailed(false);
+    try { setPassages((await api.links.passages(linkId)).items); }
+    catch { setPassagesFailed(true); }
+  }, [linkId]);
+  useEffect(() => { getPassages(); }, [getPassages]);
   const heading = useRef(null);
   const [highlights, setHighlights] = useState([]);
   const [fontIdx, setFontIdx] = useState(1);
@@ -203,7 +216,33 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     // a translation is not the saved text: it cannot be a highlight of it
     if (sel.anchorNode?.parentElement?.closest("[data-translation]") || sel.focusNode?.parentElement?.closest("[data-translation]")) { setSelection(null); return; }
     const rect = sel.getRangeAt(0).getBoundingClientRect();
-    setSelection({ text, rect });
+    const paragraphOf = (node) => (node?.nodeType === 1 ? node : node?.parentElement)?.closest(".reader-paragraph")?.id;
+    const start = paragraphOf(sel.anchorNode);
+    const end = paragraphOf(sel.focusNode);
+    setSelection({ text, rect, paragraphId: start && start === end ? start : null });
+  };
+
+  const changePassages = async (operation, open = false) => {
+    if (passageBusy) return;
+    setPassageBusy(true);
+    try {
+      const result = await operation();
+      setPassages(result.items);
+      setPassagesFailed(false);
+      if (open) setPassagesOpen(true);
+    } catch (error) { notify({ kind: "error", text: error.message }); }
+    finally { setPassageBusy(false); }
+  };
+
+  const collectPassage = (input) => changePassages(() => api.links.addPassage(linkId, input), true);
+  const openPassage = (item) => {
+    if (item.source.locator) {
+      openParagraph(item.source.locator);
+      return;
+    }
+    const target = document.getElementById(`highlight-${item.source.uri.split("/").at(-1)}`);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center" });
   };
 
   const saveHighlight = async () => {
@@ -353,6 +392,10 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           }}>
             {en ? "Related" : "Relacionado"}{relatedCount > 0 && ` (${relatedCount})`}
           </button>}
+          {(link.content_text || highlights.length > 0) && <button type="button" className="btn btn-sm"
+            aria-expanded={passagesOpen} aria-controls="reading-passages" onClick={() => setPassagesOpen(!passagesOpen)}>
+            {en ? "Passages" : "Pasajes"}{passages?.length ? ` (${passages.length})` : ""}
+          </button>}
           <div className="ml-auto flex items-center gap-1">
             <span className="help text-[11px]">Tamaño de letra</span>
             {FONT_SIZES.map((size, i) => (
@@ -367,6 +410,12 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           {documentResult.uri}
         </FamilyLinks>}
       </header>
+
+      {passagesOpen && <section id="reading-passages" className="panel mb-5" aria-labelledby="reading-passages-title">
+        <h2 id="reading-passages-title" className="mb-2 text-base font-semibold">{en ? "Selected passages" : "Pasajes seleccionados"}</h2>
+        <ReadingPassages en={en} items={passages} failed={passagesFailed} busy={passageBusy} onRetry={getPassages}
+          onOpen={openPassage} onRemove={(id) => changePassages(() => api.links.removePassage(linkId, id))} />
+      </section>}
 
       {link.fetch_status !== "pending" && <ListenPanel key={`listen:${linkId}:${link.fetched_at || ""}`} linkId={linkId} notify={notify} />}
 
@@ -407,6 +456,10 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
             {link.article_source.paragraphs.map((p, i, paragraphs) => <React.Fragment key={p.id}>
               {link.content_text.slice(i ? paragraphs[i - 1].end : 0, p.start)}
               <span id={p.id} tabIndex={-1} className={activeParagraph === p.id ? "reader-paragraph reader-paragraph-active" : "reader-paragraph"}>{p.text}</span>
+              {passagesOpen && <button type="button" className="btn btn-sm ml-2 select-none" disabled={passageBusy}
+                onClick={() => collectPassage({ paragraph_id: p.id })}>
+                {en ? "Add paragraph" : "Añadir párrafo"}
+              </button>}
               {translation.lang && translation.items.has(p.id) && <span className="reader-translation" lang={translation.lang} data-translation="1">{translation.items.get(p.id)}</span>}
             </React.Fragment>)}
             {link.content_text.slice(link.article_source.paragraphs.at(-1)?.end || 0)}
@@ -419,7 +472,12 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
       <VideoInsight linkId={linkId} kind={link.kind} notify={notify} segment={segment} />
       <VideoDigest linkId={linkId} kind={link.kind} notify={notify} />
 
-      <HighlightPopover rect={selection?.rect} onSave={saveHighlight} onClose={() => setSelection(null)} />
+      <HighlightPopover rect={selection?.rect} onSave={saveHighlight} onClose={() => setSelection(null)} en={en}
+        onPassage={selection?.paragraphId ? () => {
+          collectPassage({ paragraph_id: selection.paragraphId, excerpt: selection.text });
+          setSelection(null);
+          window.getSelection()?.removeAllRanges();
+        } : null} />
 
       <section className="mt-10 border-t pt-6" style={{ borderColor: "var(--line)" }}>
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -442,10 +500,12 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
                   defaultValue={h.note}
                   onBlur={(e) => { if (e.target.value !== h.note) saveNoteFor(h.id, e.target.value); }}
                 />
-                <div className="mt-2 flex items-center justify-between">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="help text-[11px]">{formatDate(h.created_at)}{h.card_sent_at && <> · <span className="chip" title={`Enviada a Hypatia (mazo ${h.card_deck || "Lecturas"})`}>En Hypatia ✓</span></>}</span>
-                  <span className="flex items-center gap-3">
+                  <span className="flex flex-wrap items-center gap-3">
                     <button type="button" className="btn-link text-[12px]" onClick={() => sendToHypatia(h)} disabled={busy}>{h.card_sent_at ? "Enviar de nuevo" : "Enviar a Hypatia"}</button>
+                    {passagesOpen && <button type="button" className="btn-link text-[12px]" disabled={passageBusy}
+                      onClick={() => collectPassage({ highlight_id: h.id })}>{en ? "Add passage" : "Añadir pasaje"}</button>}
                     <button type="button" className="btn-link text-[12px]" onClick={() => setPendingDelete(h)}>Borrar</button>
                   </span>
                 </div>

@@ -324,6 +324,17 @@ const MIGRATIONS = [
     created_at TEXT NOT NULL,
     PRIMARY KEY (link_id, lang, paragraph_id)
   );
+  `,
+  `
+  CREATE TABLE reading_passages (
+    id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    uri TEXT NOT NULL,
+    locator TEXT NOT NULL,
+    revision TEXT NOT NULL,
+    excerpt TEXT NOT NULL,
+    UNIQUE(link_id, uri, locator, revision, excerpt)
+  );
   `,];
 
 // FTS5 is attempted at init(); if the runtime's SQLite build lacks it we fall

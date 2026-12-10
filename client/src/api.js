@@ -22,6 +22,9 @@ export const api = {
   links: {
     list: (filter) => request("GET", `/api/links${qs(filter)}`),
     get: (id) => request("GET", `/api/links/${id}`),
+    passages: (id) => request("GET", `/api/links/${id}/passages`),
+    addPassage: (id, data) => request("POST", `/api/links/${id}/passages`, data),
+    removePassage: (id, passage) => request("DELETE", `/api/links/${id}/passages/${passage}`),
     fileDocument: (id) => request("POST", `/api/links/${id}/document`),
     publish: (id) => request("POST", `/api/links/${id}/publish`),
     ask: (id, data) => request("POST", `/api/links/${id}/ask`, data),

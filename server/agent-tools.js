@@ -8,6 +8,7 @@ import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
 import { importInput, runImport } from "./imports.js";
 import { publishReading } from "./reading-memory.js";
+import { passageInput, readingPassages, addReadingPassage, removeReadingPassage } from "./reading-passages.js";
 import { fileReading } from "./reading-document.js";
 import { importTranscript } from "./transcript.js";
 import * as watches from "./watches.js";
@@ -203,6 +204,16 @@ export const TOOLS = [
   tool("search_highlights",
     "Find saved quotes by text, note or source title.\nResults carry exact family addresses. Leave q blank to browse all quotes or use format markdown to export them.\nSinónimos: subrayados, citas guardadas, buscar notas de lectura",
     highlights.highlightSearchInput, RO, highlights.searchHighlights),
+
+  tool("reading_passages",
+    "Collect exact passages from a saved reading.\nLists saved passages in selection order. To add one, pass its paragraph or highlight ID and optionally an exact excerpt. To remove one, pass its passage ID in remove.\nSinónimos: reunir pasajes, selección de citas, pasajes citables",
+    z.object({ id: z.string(), add: passageInput.optional(), remove: z.string().optional() }), { idempotentHint: true },
+    ({ id, add, remove }) => {
+      const link = resolveLinkOrFail({ id });
+      if (add) return addReadingPassage(link, add) || fail("No se encuentra el origen del pasaje.", { status: 404 });
+      if (remove) return removeReadingPassage(id, remove);
+      return readingPassages(id);
+    }),
 
   tool("file_reading",
     "File a saved reading as a document.\nReturns the exact document address. The filed document contains the extracted text and a link to the reading.\nSinónimos: archivar el artículo como documento, enviar lectura a documentos",

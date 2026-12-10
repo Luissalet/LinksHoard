@@ -81,6 +81,24 @@ export default function Collections({ collectionId }) {
     </Page>
   );
 
+  const send = async () => {
+    const out = await run(async () => {
+      const result = await api.fileCollection(collectionId);
+      if (!result.ok) throw new Error(msg("Could not file this collection.", "No se ha podido guardar el dossier."));
+      return result;
+    });
+    if (out) {
+      setData((current) => ({ ...current, document_uri: out.uri }));
+      notify({ kind: "ok", text: out.created ? msg("Dossier saved.", "Dossier guardado.") : msg("Dossier already saved.", "El dossier ya estaba guardado.") });
+    }
+  };
+
+  const openDocument = () => run(async () => {
+    const result = await api.openFamily(data.document_uri);
+    if (!result.ok || (!result.opened && !result.url)) throw new Error(msg("Could not open the dossier.", "No se ha podido abrir el dossier."));
+    if (!result.opened) window.location.assign(result.url);
+  });
+
   const change = async (id, action) => {
     const out = await run(() => api.changeCollection(collectionId, id, action));
     if (out) setData(out);
@@ -90,6 +108,10 @@ export default function Collections({ collectionId }) {
     <div ref={panel} tabIndex={-1} aria-label={data.name}>
       <Page title={<span className="[overflow-wrap:anywhere]">{data.name}</span>} description={data.description && <span className="[overflow-wrap:anywhere]">{data.description}</span>} actions={<>
         <a className="btn" href="#/colecciones">{collectionsTitle}</a>
+        <button className="btn" type="button" disabled={busy} onClick={send}>{msg("File dossier", "Guardar dossier")}</button>
+        {data.document_uri && <button className="btn" type="button" disabled={busy} onClick={openDocument}>
+          {msg("Open dossier", "Abrir dossier")}
+        </button>}
         <button className="btn" type="button" onClick={rename}>{msg("Edit collection", "Editar colección")}</button>
         <button className="btn" type="button" onClick={() => run(() => navigator.clipboard.writeText(data.uri), msg("Address copied.", "Dirección copiada."))}>
           {msg("Copy collection address", "Copiar dirección de la colección")}

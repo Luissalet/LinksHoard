@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { bootServer } from "./helpers.js";
+import { startFakeHub } from "./fake-hub.js";
+import { applyFetchResult, createLink } from "../server/links.js";
+import * as family from "../server/hoard-link.js";
+
+test("filing a collection retains its ordered extracts and exact reading addresses", async (t) => {
+  const hub = await startFakeHub();
+  const server = await bootServer();
+  t.after(async () => { await server.stop(); await hub.stop(); });
+  family.configure({ app: "links", dataDir: server.dataDir, hub: hub.url });
+  hub.state.tools["kafka.doc_add_text"] = () => ({ created: true, documents: [{ id: "fictional-dossier" }] });
+  const a = createLink({ url: "https://example.test/first" }).link;
+  const b = createLink({ url: "https://example.test/second" }).link;
+  applyFetchResult(a.id, { title: "First reading", excerpt: "Invented first excerpt." });
+  applyFetchResult(b.id, { title: "Second reading", excerpt: "Invented second excerpt." });
+  const group = (await server.call("POST", "/api/collections", { name: "Fictional dossier" })).body;
+  const path = `/api/collections/${group.id}`;
+  for (const id of [b.id, a.id]) await server.call("POST", `${path}/entries`, { action: "add", id });
+  const filed = (await server.call("POST", `${path}/document`)).body;
+  assert.equal(filed.uri, "hoard://kafka/document/fictional-dossier");
+  assert.equal(filed.origin, group.uri);
+  assert.deepEqual((await server.agent("file_reading_collection", { id: group.id })).body, { ...filed, created: false });
+  const calls = hub.state.calls.filter((call) => call.tool === "doc_add_text");
+  assert.equal(calls.length, 1);
+  assert.ok(calls[0].arguments.text.includes(group.uri));
+  assert.ok(calls[0].arguments.text.indexOf("Invented second excerpt.") < calls[0].arguments.text.indexOf("Invented first excerpt."));
+  assert.ok(calls[0].arguments.text.includes(`hoard://links/link/${a.id}`));
+  assert.equal((await server.call("GET", path)).body.document_uri, filed.uri);
+});

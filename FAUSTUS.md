@@ -18,7 +18,7 @@ Faustus reads a long saved text (web page, PDF, DOCX, EPUB, arXiv paper) level b
 
 ## Biblioteca y familia
 
-`reading_collections` crea, renombra u organiza grupos de lecturas. Una colección tiene su propia URI `hoard://links/collection/<id>` y mantiene el orden de sus entradas.
+`reading_collections` crea, renombra u organiza grupos de lecturas. Una colección tiene su propia URI `hoard://links/collection/<id>` y mantiene el orden de sus entradas. `file_reading_collection` archiva un dossier con extractos y direcciones exactas y devuelve la URI del documento. Con una colección idéntica devuelve el dossier guardado.
 
 `find_in_reading` busca una frase dentro de una lectura y sus traducciones guardadas. Devuelve los párrafos en orden con direcciones exactas y cursor para seguir buscando.
 

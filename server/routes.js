@@ -4,6 +4,7 @@ import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { mapSite } from "./sitemap.js";
 import { mapInput, startCrawl, getCrawl, listCrawls, cancelCrawl, resumeCrawl, deleteCrawl } from "./sitecrawl.js";
+import { fileCollection } from "./collection-document.js";
 import { collections, getCollection, createCollection, editCollection, deleteCollection, changeCollection } from "./reading-collections.js";
 import { findInReading } from "./reading-search.js";
 import { readingReferences, linkReadingReference, unlinkReadingReference, findFamilyReferences } from "./reading-references.js";
@@ -99,6 +100,13 @@ export function installRoutes(app, { version, dataDirConfigured }) {
     return result ? res.json(result) : notFound(res);
   });
   app.delete("/api/collections/:id", (req, res) => res.json(deleteCollection(req.params.id)));
+  app.post("/api/collections/:id/document", async (req, res, next) => {
+    try {
+      const result = await fileCollection(req.params.id);
+      return result ? res.json(result) : notFound(res);
+    } catch (error) { next(error); }
+  });
+
   app.post("/api/collections/:id/entries", (req, res) => {
     const result = changeCollection(req.params.id, req.body || {});
     return result ? res.json(result) : notFound(res);

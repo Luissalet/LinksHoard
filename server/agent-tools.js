@@ -6,6 +6,7 @@ import { z } from "zod";
 import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
+import { fileCollection } from "./collection-document.js";
 import { collections, getCollection, createCollection, editCollection, deleteCollection, changeCollection, collectionInput, collectionEntryInput } from "./reading-collections.js";
 import { findInReading, readingSearchInput } from "./reading-search.js";
 import { readingReferences, linkReadingReference, unlinkReadingReference, findFamilyReferences, referenceInput } from "./reading-references.js";
@@ -229,6 +230,10 @@ export const TOOLS = [
       if (remove) return deleteCollection(id);
       return getCollection(id) || fail("No existe la colección.", { status: 404 });
     }),
+
+  tool("file_reading_collection",
+    "File an ordered reading collection as a document.\nIncludes saved excerpts and exact family addresses. Reuses the document when the collection has the same contents.\nSinónimos: dossier de lecturas, enviar colección a documentos, archivar colección",
+    z.object({ id: z.string() }), { idempotentHint: true }, ({ id }) => fileCollection(id)),
 
   tool("find_in_reading",
     "Find a phrase within one saved article or its stored translations.\nReturns matching paragraphs in reading order with exact family locators. Search ignores case and accents.\nSinónimos: buscar dentro del artículo, localizar en el texto, encontrar en traducciones",

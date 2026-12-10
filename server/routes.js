@@ -4,6 +4,7 @@ import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { mapSite } from "./sitemap.js";
 import { mapInput, startCrawl, getCrawl, listCrawls, cancelCrawl, resumeCrawl, deleteCrawl } from "./sitecrawl.js";
+import { findInReading } from "./reading-search.js";
 import { readingReferences, linkReadingReference, unlinkReadingReference, findFamilyReferences } from "./reading-references.js";
 import { readingQueue, changeReadingQueue, queuedReading } from "./reading-queue.js";
 import { readingPoint, latestReadingPoints, setReadingPoint, clearReadingPoint } from "./reading-points.js";
@@ -85,6 +86,11 @@ export function installRoutes(app, { version, dataDirConfigured }) {
 
   app.post("/api/family/readings", (req, res) => res.json(receiveFamilyReading(req.body || {})));
   app.get("/api/family/readings/:requestId", (req, res) => res.json(familyReadingReceipt(req.params.requestId)));
+
+  app.get("/api/links/:id/find", (req, res) => {
+    const link = links.getLink(req.params.id);
+    return link ? res.json(findInReading(link, req.query)) : notFound(res);
+  });
 
   app.get("/api/family/references", async (req, res, next) => {
     try { res.json(await findFamilyReferences(req.query.q)); } catch (error) { next(error); }

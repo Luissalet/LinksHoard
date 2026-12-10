@@ -6,6 +6,7 @@ import VideoInsight from "../components/VideoInsight.jsx";
 import VideoDigest from "../components/VideoDigest.jsx";
 import ArticleQuestions from "../components/ArticleQuestions.jsx";
 import FamilyRelated from "../components/FamilyRelated.jsx";
+import FindInReading from "../components/FindInReading.jsx";
 import LinkedReadingReferences from "../components/LinkedReadingReferences.jsx";
 import FamilyReadingOrigins from "../components/FamilyReadingOrigins.jsx";
 import ReadingDeliveries from "../components/ReadingDeliveries.jsx";
@@ -93,6 +94,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   const [passagesOpen, setPassagesOpen] = useState(false);
   const [markingPoint, setMarkingPoint] = useState(false);
   const [referencesOpen, setReferencesOpen] = useState(false);
+  const [findOpen, setFindOpen] = useState(false);
   const [passages, setPassages] = useState(null);
   const [passagesFailed, setPassagesFailed] = useState(false);
   const [passageBusy, setPassageBusy] = useState(false);
@@ -415,6 +417,23 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     if (result) setLink((reading) => ({ ...reading, reading_point: null }));
   };
 
+  const jumpToMatch = (match) => {
+    setLevel(1);
+    const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+    for (const key of ["highlight", "segment", "fold", "translation"]) params.delete(key);
+    params.set("paragraph", match.paragraph_id);
+    params.set("version", match.revision);
+    params.set("family", "1");
+    if (match.lang) params.set("translation", match.lang);
+    const next = `#/link/${linkId}?${params}`;
+    if (window.location.hash === next) {
+      const translated = match.lang && document.getElementById(`translation-${match.paragraph_id}`);
+      const target = translated || document.getElementById(match.paragraph_id);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "center" });
+    } else window.location.hash = next;
+  };
+
   const copyAddress = async () => {
     const locator = paragraphId && (translatedArrival ? `translation:${translation.lang}:${paragraphId}` : paragraphId);
     const uri = highlightId ? `hoard://links/highlight/${highlightId}`
@@ -471,6 +490,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           <button type="button" className="btn btn-sm" aria-expanded={referencesOpen} onClick={() => setReferencesOpen(!referencesOpen)}>
             {en ? "Linked items" : "Fichas vinculadas"}
           </button>
+          {link.content_text && <button type="button" className="btn btn-sm" aria-expanded={findOpen} onClick={() => setFindOpen(!findOpen)}>
+            {en ? "Find in text" : "Buscar en el texto"}
+          </button>}
           <div className="ml-auto flex items-center gap-1">
             <span className="help text-[11px]">Tamaño de letra</span>
             {FONT_SIZES.map((size, i) => (
@@ -501,6 +523,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
         <ReadingDeliveries linkId={linkId} passages={passages || []} en={en} />
       </section>}
 
+      {findOpen && <FindInReading linkId={linkId} en={en} notify={notify} onOpen={jumpToMatch} />}
       {referencesOpen && <LinkedReadingReferences linkId={linkId} en={en} notify={notify} />}
       {link.family_origins?.length > 0 && <FamilyReadingOrigins items={link.family_origins} en={en} notify={notify} />}
 

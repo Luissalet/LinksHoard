@@ -19,6 +19,7 @@ export const PAGING = {
   search_links: { arg: "offset", next: "next_offset" },
   list_links: { arg: "cursor", next: "next_cursor" },
   search_highlights: { arg: "cursor", next: "next_cursor" },
+  find_in_reading: { arg: "cursor", next: "next_cursor" },
 };
 
 /** A tool's `fitItems` setting for makeAgentRoutes: its `items` list, with the paging argument of the tools that page. */

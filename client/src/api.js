@@ -30,6 +30,7 @@ export const api = {
   links: {
     list: (filter) => request("GET", `/api/links${qs(filter)}`),
     get: (id) => request("GET", `/api/links/${id}`),
+    find: (id, filter) => request("GET", `/api/links/${id}/find${qs(filter)}`),
     references: (id) => request("GET", `/api/links/${id}/references`),
     linkReference: (id, item) => request("PUT", `/api/links/${id}/references`, item),
     unlinkReference: (id, ref) => request("DELETE", `/api/links/${id}/references/${ref}`),

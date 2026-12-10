@@ -6,6 +6,7 @@ import { z } from "zod";
 import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
+import { findInReading, readingSearchInput } from "./reading-search.js";
 import { readingReferences, linkReadingReference, unlinkReadingReference, findFamilyReferences, referenceInput } from "./reading-references.js";
 import { readingQueue, changeReadingQueue, readingQueueInput } from "./reading-queue.js";
 import { readingPoint, latestReadingPoints, setReadingPoint, clearReadingPoint } from "./reading-points.js";
@@ -214,6 +215,11 @@ export const TOOLS = [
   tool("family_delivery_get",
     "Read the receipt for a family reading delivery by its request ID.\nSinónimos: recibo de una lectura, consultar una referencia recibida",
     z.object({ request_id: z.string() }), RO, ({ request_id }) => familyReadingReceipt(request_id)),
+
+  tool("find_in_reading",
+    "Find a phrase within one saved article or its stored translations.\nReturns matching paragraphs in reading order with exact family locators. Search ignores case and accents.\nSinónimos: buscar dentro del artículo, localizar en el texto, encontrar en traducciones",
+    readingSearchInput.extend({ id: z.string().optional(), url: z.string().optional() }), RO,
+    (input) => findInReading(resolveLinkOrFail(input), input)),
 
   tool("find_family_references",
     "Find exact references in the family memory.\nSearch by text or provide a known family address (optionally with its locator).\nSinónimos: fichas de la familia, buscar en memoria, localizar referencia",

@@ -6,6 +6,7 @@ import { z } from "zod";
 import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
+import { readingReferences, linkReadingReference, unlinkReadingReference, findFamilyReferences, referenceInput } from "./reading-references.js";
 import { readingQueue, changeReadingQueue, readingQueueInput } from "./reading-queue.js";
 import { readingPoint, latestReadingPoints, setReadingPoint, clearReadingPoint } from "./reading-points.js";
 import { familyReadingInput, receiveFamilyReading, familyReadingReceipt } from "./family-readings.js";
@@ -213,6 +214,20 @@ export const TOOLS = [
   tool("family_delivery_get",
     "Read the receipt for a family reading delivery by its request ID.\nSinónimos: recibo de una lectura, consultar una referencia recibida",
     z.object({ request_id: z.string() }), RO, ({ request_id }) => familyReadingReceipt(request_id)),
+
+  tool("find_family_references",
+    "Find exact references in the family memory.\nSearch by text or provide a known family address (optionally with its locator).\nSinónimos: fichas de la familia, buscar en memoria, localizar referencia",
+    z.object({ q: z.string() }), RO, ({ q }) => findFamilyReferences(q)),
+
+  tool("reading_references",
+    "List or edit the family references linked to a reading.\nPass add with a family URI, optional locator and title, or pass remove with a saved reference ID.\nSinónimos: vincular ficha, referencias de familia, quitar relación",
+    z.object({ id: z.string(), add: referenceInput.optional(), remove: z.string().optional() }), { idempotentHint: true },
+    ({ id, add, remove }) => {
+      const link = resolveLinkOrFail({ id });
+      if (add) return linkReadingReference(link.id, add);
+      if (remove) return unlinkReadingReference(link.id, remove);
+      return readingReferences(link.id);
+    }),
 
   tool("reading_queue",
     "Manage the ordered queue of articles to read.\nList the queue, add or remove a link by ID, or move it up or down. Each item opens its saved reading place when available.\nSinónimos: cola de lectura, próximo artículo, ordenar lecturas",

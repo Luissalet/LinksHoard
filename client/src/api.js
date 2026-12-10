@@ -18,6 +18,7 @@ const qs = (params) => {
 
 export const api = {
   state: () => request("GET", "/api/state"),
+  findFamilyReferences: (q) => request("GET", `/api/family/references${qs({ q })}`),
   readingQueue: () => request("GET", "/api/reading-queue"),
   changeReadingQueue: (id, action) => request("POST", "/api/reading-queue", { id, action }),
   readingPoints: () => request("GET", "/api/reading-points"),
@@ -29,6 +30,9 @@ export const api = {
   links: {
     list: (filter) => request("GET", `/api/links${qs(filter)}`),
     get: (id) => request("GET", `/api/links/${id}`),
+    references: (id) => request("GET", `/api/links/${id}/references`),
+    linkReference: (id, item) => request("PUT", `/api/links/${id}/references`, item),
+    unlinkReference: (id, ref) => request("DELETE", `/api/links/${id}/references/${ref}`),
     setReadingPoint: (id, paragraph) => request("PUT", `/api/links/${id}/reading-point`, { paragraph_id: paragraph }),
     clearReadingPoint: (id) => request("DELETE", `/api/links/${id}/reading-point`),
     passages: (id) => request("GET", `/api/links/${id}/passages`),

@@ -24,7 +24,7 @@ test("migration 7 re-keys the saved links with the shared rules and leaves a key
     db.exec("DROP TABLE link_frames; DROP TABLE link_segments; DROP TABLE link_media; DROP TABLE IF EXISTS link_segments_fts");
     db.exec("DROP TABLE link_visual; DROP TABLE link_digest; DROP TABLE IF EXISTS link_visual_fts");
     db.exec("DROP TABLE link_sounds; DROP TABLE IF EXISTS link_sounds_fts; DROP TABLE crawl_jobs; DROP TABLE link_listen; DROP TABLE link_folds; DROP TABLE link_translations");
-    db.exec("DROP TABLE reading_queue; DROP TABLE reading_points; DROP TABLE family_reading_inbox; DROP TABLE reading_passage_deliveries; DROP TABLE reading_passages");
+    db.exec("DROP TABLE reading_references; DROP TABLE reading_queue; DROP TABLE reading_points; DROP TABLE family_reading_inbox; DROP TABLE reading_passage_deliveries; DROP TABLE reading_passages");
     db.prepare("DELETE FROM schema_version WHERE version >= 7").run();
     database.close();
 

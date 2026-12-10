@@ -18,6 +18,8 @@ Faustus reads a long saved text (web page, PDF, DOCX, EPUB, arXiv paper) level b
 
 ## Biblioteca y familia
 
+`find_family_references` busca por texto en la memoria central o resuelve una dirección de familia. `reading_references` enumera, vincula o quita referencias exactas de una lectura. El lector abre las fichas por el Hub.
+
 `reading_from_reference` recibe un sobre v1 con una ficha de origen y una URL en `payload.url`. Puede incluir `title`, `origin_title` y `note`. Devuelve la referencia del enlace guardado y `family_delivery_get` recupera el recibo. El lector conserva los orígenes, con sus localizadores y revisiones.
 
 `reading_queue` enumera y organiza la cola manual de la Bandeja. Puedes añadir, mover o quitar enlaces. Cada entrada devuelve su dirección de lectura.

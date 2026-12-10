@@ -4,6 +4,7 @@ import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { mapSite } from "./sitemap.js";
 import { mapInput, startCrawl, getCrawl, listCrawls, cancelCrawl, resumeCrawl, deleteCrawl } from "./sitecrawl.js";
+import { readingReferences, linkReadingReference, unlinkReadingReference, findFamilyReferences } from "./reading-references.js";
 import { readingQueue, changeReadingQueue, queuedReading } from "./reading-queue.js";
 import { readingPoint, latestReadingPoints, setReadingPoint, clearReadingPoint } from "./reading-points.js";
 import { receiveFamilyReading, familyReadingReceipt, familyReadingOrigins } from "./family-readings.js";
@@ -84,6 +85,19 @@ export function installRoutes(app, { version, dataDirConfigured }) {
 
   app.post("/api/family/readings", (req, res) => res.json(receiveFamilyReading(req.body || {})));
   app.get("/api/family/readings/:requestId", (req, res) => res.json(familyReadingReceipt(req.params.requestId)));
+
+  app.get("/api/family/references", async (req, res, next) => {
+    try { res.json(await findFamilyReferences(req.query.q)); } catch (error) { next(error); }
+  });
+  app.get("/api/links/:id/references", (req, res) => {
+    if (!links.getLink(req.params.id)) return notFound(res);
+    return res.json(readingReferences(req.params.id));
+  });
+  app.put("/api/links/:id/references", (req, res) => {
+    if (!links.getLink(req.params.id)) return notFound(res);
+    return res.json(linkReadingReference(req.params.id, req.body || {}));
+  });
+  app.delete("/api/links/:id/references/:ref", (req, res) => res.json(unlinkReadingReference(req.params.id, req.params.ref)));
 
   app.get("/api/reading-queue", (req, res) => res.json(readingQueue()));
   app.post("/api/reading-queue", (req, res) => {

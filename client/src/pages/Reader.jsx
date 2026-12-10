@@ -6,6 +6,7 @@ import VideoInsight from "../components/VideoInsight.jsx";
 import VideoDigest from "../components/VideoDigest.jsx";
 import ArticleQuestions from "../components/ArticleQuestions.jsx";
 import FamilyRelated from "../components/FamilyRelated.jsx";
+import LinkedReadingReferences from "../components/LinkedReadingReferences.jsx";
 import FamilyReadingOrigins from "../components/FamilyReadingOrigins.jsx";
 import ReadingDeliveries from "../components/ReadingDeliveries.jsx";
 import ReadingPassages from "../components/ReadingPassages.jsx";
@@ -91,6 +92,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   const [documentResult, setDocumentResult] = useState(null);
   const [passagesOpen, setPassagesOpen] = useState(false);
   const [markingPoint, setMarkingPoint] = useState(false);
+  const [referencesOpen, setReferencesOpen] = useState(false);
   const [passages, setPassages] = useState(null);
   const [passagesFailed, setPassagesFailed] = useState(false);
   const [passageBusy, setPassageBusy] = useState(false);
@@ -466,6 +468,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
             if (!markingPoint) setLevel(1);
             setMarkingPoint(!markingPoint);
           }}>{en ? "Reading place" : "Punto de lectura"}</button>}
+          <button type="button" className="btn btn-sm" aria-expanded={referencesOpen} onClick={() => setReferencesOpen(!referencesOpen)}>
+            {en ? "Linked items" : "Fichas vinculadas"}
+          </button>
           <div className="ml-auto flex items-center gap-1">
             <span className="help text-[11px]">Tamaño de letra</span>
             {FONT_SIZES.map((size, i) => (
@@ -496,6 +501,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
         <ReadingDeliveries linkId={linkId} passages={passages || []} en={en} />
       </section>}
 
+      {referencesOpen && <LinkedReadingReferences linkId={linkId} en={en} notify={notify} />}
       {link.family_origins?.length > 0 && <FamilyReadingOrigins items={link.family_origins} en={en} notify={notify} />}
 
       {link.fetch_status !== "pending" && <ListenPanel key={`listen:${linkId}:${link.fetched_at || ""}`} linkId={linkId} notify={notify} />}

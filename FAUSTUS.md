@@ -20,6 +20,8 @@ Faustus reads a long saved text (web page, PDF, DOCX, EPUB, arXiv paper) level b
 
 `reading_from_reference` recibe un sobre v1 con una ficha de origen y una URL en `payload.url`. Puede incluir `title`, `origin_title` y `note`. Devuelve la referencia del enlace guardado y `family_delivery_get` recupera el recibo. El lector conserva los orígenes, con sus localizadores y revisiones.
 
+`reading_queue` enumera y organiza la cola manual de la Bandeja. Puedes añadir, mover o quitar enlaces. Cada entrada devuelve su dirección de lectura.
+
 `reading_point` marca, consulta o borra el punto de lectura de un enlace. La Bandeja lista los últimos y abre el párrafo que siga presente tras una nueva extracción. Si la coincidencia literal dejó de ser única, ofrece abrir el lector desde el inicio.
 
 `saved_link_searches` guarda una consulta con nombre, sección y filtros, enumera las guardadas o quita una por su identificador. Cada entrada devuelve su dirección en la biblioteca.

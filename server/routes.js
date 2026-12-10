@@ -4,6 +4,7 @@ import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { mapSite } from "./sitemap.js";
 import { mapInput, startCrawl, getCrawl, listCrawls, cancelCrawl, resumeCrawl, deleteCrawl } from "./sitecrawl.js";
+import { readingQueue, changeReadingQueue, queuedReading } from "./reading-queue.js";
 import { readingPoint, latestReadingPoints, setReadingPoint, clearReadingPoint } from "./reading-points.js";
 import { receiveFamilyReading, familyReadingReceipt, familyReadingOrigins } from "./family-readings.js";
 import { savedSearches, saveSearch, removeSearch } from "./saved-searches.js";
@@ -84,6 +85,12 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.post("/api/family/readings", (req, res) => res.json(receiveFamilyReading(req.body || {})));
   app.get("/api/family/readings/:requestId", (req, res) => res.json(familyReadingReceipt(req.params.requestId)));
 
+  app.get("/api/reading-queue", (req, res) => res.json(readingQueue()));
+  app.post("/api/reading-queue", (req, res) => {
+    const result = changeReadingQueue(req.body || {});
+    return result ? res.json(result) : notFound(res);
+  });
+
   app.get("/api/reading-points", (req, res) => res.json(latestReadingPoints()));
   app.put("/api/links/:id/reading-point", (req, res) => {
     const link = links.getLink(req.params.id);
@@ -102,7 +109,7 @@ export function installRoutes(app, { version, dataDirConfigured }) {
     const link = links.getLink(req.params.id);
     if (!link) return notFound(res);
     const article = articleSource(link);
-    res.json({ ...link, family_origins: familyReadingOrigins(link.id), reading_point: readingPoint(link, article), article_source: article, highlights: highlights.listHighlights(link.id), video: videoSummary(link.id) });
+    res.json({ ...link, family_origins: familyReadingOrigins(link.id), queued_reading: queuedReading(link.id), reading_point: readingPoint(link, article), article_source: article, highlights: highlights.listHighlights(link.id), video: videoSummary(link.id) });
   });
 
   app.post("/api/links/:id/document", async (req, res, next) => {

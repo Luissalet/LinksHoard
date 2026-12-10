@@ -398,6 +398,10 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   }
 
   const point = link.reading_point;
+  const toggleReadingQueue = async () => {
+    const result = await run(() => api.changeReadingQueue(linkId, link.queued_reading ? "remove" : "add"));
+    if (result) setLink((reading) => ({ ...reading, queued_reading: result.items.some((item) => item.id === linkId) }));
+  };
   const savePoint = async (paragraph) => {
     const result = await run(() => api.links.setReadingPoint(linkId, paragraph), en ? "Reading place saved." : "Punto de lectura guardado.");
     if (!result) return;
@@ -452,6 +456,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
             aria-expanded={passagesOpen} aria-controls="reading-passages" onClick={() => setPassagesOpen(!passagesOpen)}>
             {en ? "Passages" : "Pasajes"}{passages?.length ? ` (${passages.length})` : ""}
           </button>}
+          <button type="button" className="btn btn-sm" aria-pressed={link.queued_reading} disabled={busy} onClick={toggleReadingQueue}>
+            {link.queued_reading ? (en ? "Remove from reading queue" : "Quitar de la cola") : (en ? "Add to reading queue" : "Añadir a la cola")}
+          </button>
           {point?.source && <button type="button" className="btn btn-sm" onClick={() => openPassage(point)}>
             {en ? "Continue reading" : "Continuar leyendo"}
           </button>}

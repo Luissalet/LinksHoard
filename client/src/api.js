@@ -18,6 +18,8 @@ const qs = (params) => {
 
 export const api = {
   state: () => request("GET", "/api/state"),
+  readingQueue: () => request("GET", "/api/reading-queue"),
+  changeReadingQueue: (id, action) => request("POST", "/api/reading-queue", { id, action }),
   readingPoints: () => request("GET", "/api/reading-points"),
   savedSearches: () => request("GET", "/api/saved-searches"),
   saveSearch: (data) => request("POST", "/api/saved-searches", data),

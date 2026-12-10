@@ -362,6 +362,12 @@ const MIGRATIONS = [
     paragraph_text TEXT NOT NULL,
     marked_at TEXT NOT NULL
   );
+  `,
+  `
+  CREATE TABLE reading_queue (
+    link_id TEXT PRIMARY KEY REFERENCES links(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL
+  );
   `,];
 
 // FTS5 is attempted at init(); if the runtime's SQLite build lacks it we fall

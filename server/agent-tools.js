@@ -6,6 +6,7 @@ import { z } from "zod";
 import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
+import { readingQueue, changeReadingQueue, readingQueueInput } from "./reading-queue.js";
 import { readingPoint, latestReadingPoints, setReadingPoint, clearReadingPoint } from "./reading-points.js";
 import { familyReadingInput, receiveFamilyReading, familyReadingReceipt } from "./family-readings.js";
 import { savedSearchInput, savedSearches, saveSearch, removeSearch } from "./saved-searches.js";
@@ -212,6 +213,10 @@ export const TOOLS = [
   tool("family_delivery_get",
     "Read the receipt for a family reading delivery by its request ID.\nSinónimos: recibo de una lectura, consultar una referencia recibida",
     z.object({ request_id: z.string() }), RO, ({ request_id }) => familyReadingReceipt(request_id)),
+
+  tool("reading_queue",
+    "Manage the ordered queue of articles to read.\nList the queue, add or remove a link by ID, or move it up or down. Each item opens its saved reading place when available.\nSinónimos: cola de lectura, próximo artículo, ordenar lecturas",
+    readingQueueInput, {}, (input) => changeReadingQueue(input) || fail("No existe el enlace.", { status: 404 })),
 
   tool("reading_point",
     "Remember or retrieve the paragraph at which a reading stopped.\nPass id and paragraph_id to mark a place, id to read it, or id with clear to remove it. With no id, list the most recently marked readings.\nSinónimos: punto de lectura, continuar leyendo, marcar párrafo, por dónde iba",

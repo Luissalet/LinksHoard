@@ -31,6 +31,8 @@ It runs as its own Hoard with its own server, port, data folder and MCP bridge. 
 
 A `hoard://app/type/id` in the reader's text, in a highlight or in the notes becomes a compact link «app · title» that opens the exact place in the app that owns it. The reader can copy the address of the open item or quote. It can also publish the reading and its highlights to central memory or file its extracted text as a document and open the result.
 
+A URL sent by another app keeps its original references in the reader, with a shortcut back to each source. Repeat deliveries reuse the same saved link.
+
 **Passages** collects selected text, paragraphs and highlights in selection order with exact source revisions. Send them to a study notebook or use them as evidence for a hypothesis. The reader retains receipts and opens the returned results.
 
 ### Related across the family

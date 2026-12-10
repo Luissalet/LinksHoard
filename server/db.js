@@ -345,6 +345,15 @@ const MIGRATIONS = [
     response TEXT NOT NULL
   );
   CREATE INDEX reading_passage_deliveries_link ON reading_passage_deliveries(link_id);
+  `,
+  `
+  CREATE TABLE family_reading_inbox (
+    request_id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    envelope TEXT NOT NULL,
+    response TEXT NOT NULL
+  );
+  CREATE INDEX family_reading_inbox_link ON family_reading_inbox(link_id);
   `,];
 
 // FTS5 is attempted at init(); if the runtime's SQLite build lacks it we fall

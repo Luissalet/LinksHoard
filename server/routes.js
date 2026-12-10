@@ -4,6 +4,7 @@ import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { mapSite } from "./sitemap.js";
 import { mapInput, startCrawl, getCrawl, listCrawls, cancelCrawl, resumeCrawl, deleteCrawl } from "./sitecrawl.js";
+import { receiveFamilyReading, familyReadingReceipt, familyReadingOrigins } from "./family-readings.js";
 import { savedSearches, saveSearch, removeSearch } from "./saved-searches.js";
 import { runImport } from "./imports.js";
 import { enqueueFetch } from "./fetcher.js";
@@ -79,13 +80,16 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.post("/api/saved-searches", (req, res) => res.json(saveSearch(req.body || {})));
   app.delete("/api/saved-searches/:id", (req, res) => res.json(removeSearch(req.params.id)));
 
+  app.post("/api/family/readings", (req, res) => res.json(receiveFamilyReading(req.body || {})));
+  app.get("/api/family/readings/:requestId", (req, res) => res.json(familyReadingReceipt(req.params.requestId)));
+
   // Links
   app.get("/api/links", (req, res) => res.json(links.listLinks(req.query)));
 
   app.get("/api/links/:id", (req, res) => {
     const link = links.getLink(req.params.id);
     if (!link) return notFound(res);
-    res.json({ ...link, article_source: articleSource(link), highlights: highlights.listHighlights(link.id), video: videoSummary(link.id) });
+    res.json({ ...link, family_origins: familyReadingOrigins(link.id), article_source: articleSource(link), highlights: highlights.listHighlights(link.id), video: videoSummary(link.id) });
   });
 
   app.post("/api/links/:id/document", async (req, res, next) => {

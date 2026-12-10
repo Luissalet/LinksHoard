@@ -6,6 +6,7 @@ import { z } from "zod";
 import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
+import { familyReadingInput, receiveFamilyReading, familyReadingReceipt } from "./family-readings.js";
 import { savedSearchInput, savedSearches, saveSearch, removeSearch } from "./saved-searches.js";
 import { importInput, runImport } from "./imports.js";
 import { publishReading } from "./reading-memory.js";
@@ -202,6 +203,14 @@ export const TOOLS = [
   tool("update_links_batch",
     "Organize several saved links by ID.\nAdd tags, archive or restore links, or set their reading state. Returns updated and missing IDs.\nSinónimos: organizar enlaces, archivar en lote, etiquetar varios",
     links.batchInput, { idempotentHint: true }, links.updateLinkBatch),
+
+  tool("reading_from_reference",
+    "Save a web reading from a family reference and keep its source address.\nSend the v1 envelope with the URL in payload. The receipt returns the existing or new reading's exact address.\nSinónimos: recibir enlace con origen, guardar referencia de la familia",
+    familyReadingInput, { idempotentHint: true }, receiveFamilyReading),
+
+  tool("family_delivery_get",
+    "Read the receipt for a family reading delivery by its request ID.\nSinónimos: recibo de una lectura, consultar una referencia recibida",
+    z.object({ request_id: z.string() }), RO, ({ request_id }) => familyReadingReceipt(request_id)),
 
   tool("saved_link_searches",
     "Save, list or remove reusable library searches.\nPass save with a name, view and optional search filters. Each result includes its reader-library path. Pass remove with an ID to remove a saved search.\nSinónimos: consultas guardadas, guardar búsqueda, vistas de la biblioteca",

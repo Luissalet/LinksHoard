@@ -34,6 +34,7 @@ Un `hoard://app/tipo/id` en el texto del lector, en un subrayado o en las notas 
 ### Relacionado en la familia
 - El lector termina con resultados de otras aplicaciones agrupados por origen. El botón junto al título lleva a la sección y muestra el recuento cuando llegan. El servidor consulta la memoria central con el título guardado, en la esfera personal y excluyendo Links. El panel muestra la espera y permite reintentar si la consulta falla.
 - Las direcciones de familia llevan directamente al lector, párrafo, segmento de transcripción o subrayado. La llegada conserva el estado de lectura y marca el título, párrafo o cita cuando procede. Desde el lector puedes copiar la dirección, publicar la lectura y sus subrayados en la memoria central o guardar el texto extraído como documento y abrirlo.
+- Cuando otra aplicación envía una URL, el lector conserva las fichas de origen y permite abrirlas en su lugar exacto. Los envíos repetidos conservan el mismo enlace guardado.
 - **Pasajes** guarda extractos, párrafos y subrayados en el orden de selección, con la dirección y revisión de su fuente. Envía el conjunto a un cuaderno de estudio o úsalo para respaldar una hipótesis. El lector conserva los recibos y abre los resultados desde la lectura de origen.
 
 ### Plegar y traducir

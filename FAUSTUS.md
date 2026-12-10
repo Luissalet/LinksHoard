@@ -18,6 +18,8 @@ Faustus reads a long saved text (web page, PDF, DOCX, EPUB, arXiv paper) level b
 
 ## Biblioteca y familia
 
+`reading_from_reference` recibe un sobre v1 con una ficha de origen y una URL en `payload.url`. Puede incluir `title`, `origin_title` y `note`. Devuelve la referencia del enlace guardado y `family_delivery_get` recupera el recibo. El lector conserva los orígenes, con sus localizadores y revisiones.
+
 `saved_link_searches` guarda una consulta con nombre, sección y filtros, enumera las guardadas o quita una por su identificador. Cada entrada devuelve su dirección en la biblioteca.
 
 `search_highlights` busca citas por texto, nota o título. Devuelve direcciones exactas y admite `format: "markdown"`. `update_links_batch` etiqueta, archiva, restaura o cambia el estado de lectura de un conjunto de enlaces. `import_links` importa listas de URL y marcadores. `list_links` admite `favorite` antes de paginar. `save_link` devuelve la dirección de familia de la lectura al guardarla.

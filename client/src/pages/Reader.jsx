@@ -66,16 +66,17 @@ function useTranslation(link, notify) {
   return { lang, items, progress, start, stop };
 }
 
-function HighlightPopover({ rect, onSave, onClose, onPassage, en }) {
+function HighlightPopover({ rect, onSave, onClose, onPassage, onReadingPoint, en }) {
   if (!rect) return null;
   return (
     <div
-      className="fixed z-20 flex gap-1 rounded-md border bg-white p-1 shadow-lg"
+      className="fixed z-20 flex w-max max-w-[calc(100vw-16px)] flex-wrap gap-1 rounded-md border bg-white p-1 shadow-lg"
       onMouseDown={(event) => event.preventDefault()} onMouseUp={(event) => event.stopPropagation()}
-      style={{ left: Math.max(8, Math.min(rect.left, window.innerWidth - 295)), top: Math.max(8, rect.top - 44), borderColor: "var(--line)" }}
+      style={{ left: Math.max(8, Math.min(rect.left, window.innerWidth - 350)), top: Math.max(8, rect.top - 44), borderColor: "var(--line)" }}
     >
       <button type="button" className="btn btn-sm btn-primary" onClick={onSave}>{en ? "Highlight" : "Subrayar"}</button>
       {onPassage && <button type="button" className="btn btn-sm" onClick={onPassage}>{en ? "Add passage" : "Añadir pasaje"}</button>}
+      {onReadingPoint && <button type="button" className="btn btn-sm" onClick={onReadingPoint}>{en ? "Mark place" : "Marcar punto"}</button>}
       <button type="button" className="btn btn-sm" onClick={onClose} aria-label={en ? "Close" : "Cerrar"}>✕</button>
     </div>
   );
@@ -89,6 +90,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   const [relatedCount, setRelatedCount] = useState(0);
   const [documentResult, setDocumentResult] = useState(null);
   const [passagesOpen, setPassagesOpen] = useState(false);
+  const [markingPoint, setMarkingPoint] = useState(false);
   const [passages, setPassages] = useState(null);
   const [passagesFailed, setPassagesFailed] = useState(false);
   const [passageBusy, setPassageBusy] = useState(false);
@@ -395,6 +397,18 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
       retry={() => { setFailure(null); load(); }} />;
   }
 
+  const point = link.reading_point;
+  const savePoint = async (paragraph) => {
+    const result = await run(() => api.links.setReadingPoint(linkId, paragraph), en ? "Reading place saved." : "Punto de lectura guardado.");
+    if (!result) return;
+    setLink((reading) => ({ ...reading, reading_point: result.point }));
+    setMarkingPoint(false);
+  };
+  const clearPoint = async () => {
+    const result = await run(() => api.links.clearReadingPoint(linkId));
+    if (result) setLink((reading) => ({ ...reading, reading_point: null }));
+  };
+
   const copyAddress = async () => {
     const locator = paragraphId && (translatedArrival ? `translation:${translation.lang}:${paragraphId}` : paragraphId);
     const uri = highlightId ? `hoard://links/highlight/${highlightId}`
@@ -438,6 +452,13 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
             aria-expanded={passagesOpen} aria-controls="reading-passages" onClick={() => setPassagesOpen(!passagesOpen)}>
             {en ? "Passages" : "Pasajes"}{passages?.length ? ` (${passages.length})` : ""}
           </button>}
+          {point?.source && <button type="button" className="btn btn-sm" onClick={() => openPassage(point)}>
+            {en ? "Continue reading" : "Continuar leyendo"}
+          </button>}
+          {link.content_text && <button type="button" className="btn btn-sm" aria-expanded={markingPoint} onClick={() => {
+            if (!markingPoint) setLevel(1);
+            setMarkingPoint(!markingPoint);
+          }}>{en ? "Reading place" : "Punto de lectura"}</button>}
           <div className="ml-auto flex items-center gap-1">
             <span className="help text-[11px]">Tamaño de letra</span>
             {FONT_SIZES.map((size, i) => (
@@ -452,6 +473,14 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           {documentResult.uri}
         </FamilyLinks>}
       </header>
+
+      {(markingPoint || point?.status === "changed") && <div className="panel mb-5 flex flex-wrap items-center gap-2">
+        {markingPoint && <p className="help">{en ? "Choose where to continue in the text." : "Elige en el texto dónde quieres continuar."}</p>}
+        {point?.status === "changed" && <p className="help">{en ? "The article changed and the previous paragraph could not be found." : "El artículo ha cambiado y el párrafo marcado ya no se encuentra."}</p>}
+        {point && <button type="button" className="btn btn-sm" disabled={busy} onClick={clearPoint}>
+          {en ? "Clear reading place" : "Quitar punto de lectura"}
+        </button>}
+      </div>}
 
       {passagesOpen && <section id="reading-passages" className="panel mb-5" aria-labelledby="reading-passages-title">
         <h2 id="reading-passages-title" className="mb-2 text-base font-semibold">{en ? "Selected passages" : "Pasajes seleccionados"}</h2>
@@ -505,6 +534,8 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
                 onClick={() => collectPassage({ paragraph_id: p.id })}>
                 {en ? "Add paragraph" : "Añadir párrafo"}
               </button>}
+              {markingPoint && <button type="button" className="btn btn-sm ml-2 select-none" disabled={busy}
+                onClick={() => savePoint(p.id)}>{en ? "Mark here" : "Marcar aquí"}</button>}
               {translation.lang && translation.items.has(p.id) && <span id={`translation-${p.id}`} tabIndex={-1} className="reader-translation" lang={translation.lang} data-translation="1">{translation.items.get(p.id)}</span>}
             </React.Fragment>)}
             {link.content_text.slice(link.article_source.paragraphs.at(-1)?.end || 0)}
@@ -518,6 +549,11 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
       <VideoDigest linkId={linkId} kind={link.kind} notify={notify} />
 
       <HighlightPopover rect={selection?.rect} onSave={saveHighlight} onClose={() => setSelection(null)} en={en}
+        onReadingPoint={selection?.paragraphId ? () => {
+          savePoint(selection.paragraphId);
+          setSelection(null);
+          window.getSelection()?.removeAllRanges();
+        } : null}
         onPassage={selection?.paragraphId ? () => {
           collectPassage({ paragraph_id: selection.paragraphId, excerpt: selection.text });
           setSelection(null);

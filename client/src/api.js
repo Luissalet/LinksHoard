@@ -18,6 +18,7 @@ const qs = (params) => {
 
 export const api = {
   state: () => request("GET", "/api/state"),
+  readingPoints: () => request("GET", "/api/reading-points"),
   savedSearches: () => request("GET", "/api/saved-searches"),
   saveSearch: (data) => request("POST", "/api/saved-searches", data),
   removeSearch: (id) => request("DELETE", `/api/saved-searches/${id}`),
@@ -26,6 +27,8 @@ export const api = {
   links: {
     list: (filter) => request("GET", `/api/links${qs(filter)}`),
     get: (id) => request("GET", `/api/links/${id}`),
+    setReadingPoint: (id, paragraph) => request("PUT", `/api/links/${id}/reading-point`, { paragraph_id: paragraph }),
+    clearReadingPoint: (id) => request("DELETE", `/api/links/${id}/reading-point`),
     passages: (id) => request("GET", `/api/links/${id}/passages`),
     addPassage: (id, data) => request("POST", `/api/links/${id}/passages`, data),
     removePassage: (id, passage) => request("DELETE", `/api/links/${id}/passages/${passage}`),

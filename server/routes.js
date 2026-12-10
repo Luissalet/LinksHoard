@@ -4,6 +4,7 @@ import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { mapSite } from "./sitemap.js";
 import { mapInput, startCrawl, getCrawl, listCrawls, cancelCrawl, resumeCrawl, deleteCrawl } from "./sitecrawl.js";
+import { readingPoint, latestReadingPoints, setReadingPoint, clearReadingPoint } from "./reading-points.js";
 import { receiveFamilyReading, familyReadingReceipt, familyReadingOrigins } from "./family-readings.js";
 import { savedSearches, saveSearch, removeSearch } from "./saved-searches.js";
 import { runImport } from "./imports.js";
@@ -83,13 +84,25 @@ export function installRoutes(app, { version, dataDirConfigured }) {
   app.post("/api/family/readings", (req, res) => res.json(receiveFamilyReading(req.body || {})));
   app.get("/api/family/readings/:requestId", (req, res) => res.json(familyReadingReceipt(req.params.requestId)));
 
+  app.get("/api/reading-points", (req, res) => res.json(latestReadingPoints()));
+  app.put("/api/links/:id/reading-point", (req, res) => {
+    const link = links.getLink(req.params.id);
+    const point = link && setReadingPoint(link, req.body?.paragraph_id);
+    return point ? res.json({ point }) : notFound(res);
+  });
+  app.delete("/api/links/:id/reading-point", (req, res) => {
+    if (!links.getLink(req.params.id)) return notFound(res);
+    return res.json(clearReadingPoint(req.params.id));
+  });
+
   // Links
   app.get("/api/links", (req, res) => res.json(links.listLinks(req.query)));
 
   app.get("/api/links/:id", (req, res) => {
     const link = links.getLink(req.params.id);
     if (!link) return notFound(res);
-    res.json({ ...link, family_origins: familyReadingOrigins(link.id), article_source: articleSource(link), highlights: highlights.listHighlights(link.id), video: videoSummary(link.id) });
+    const article = articleSource(link);
+    res.json({ ...link, family_origins: familyReadingOrigins(link.id), reading_point: readingPoint(link, article), article_source: article, highlights: highlights.listHighlights(link.id), video: videoSummary(link.id) });
   });
 
   app.post("/api/links/:id/document", async (req, res, next) => {

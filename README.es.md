@@ -33,6 +33,8 @@ Funciona como un Hoard propio, con su servidor, puerto, carpeta de datos y puent
 
 Un `hoard://app/tipo/id` en el texto del lector, en un subrayado o en las notas se convierte en un enlace compacto «app · título» que abre el sitio exacto en la app que lo tiene. El servidor reenvía la apertura al Hub con el token de la app (`/api/family/open`, `/api/family/open/describe`); la página carga el script común desde `/api/family/uri-links.js`.
 
+`link_to_application` convierte una oferta guardada en una candidatura de la app de búsqueda de empleo, con el enlace como origen. Repetirlo reutiliza la misma candidatura y el origen abre el enlace guardado.
+
 ### Relacionado en la familia
 - El lector termina con resultados de otras aplicaciones agrupados por origen. El botón junto al título lleva a la sección y muestra el recuento cuando llegan. El servidor consulta la memoria central con el título guardado, en la esfera personal y excluyendo Links. El panel muestra la espera y permite reintentar si la consulta falla.
 - Las direcciones de familia llevan directamente al lector, párrafo, segmento de transcripción o subrayado. La llegada conserva el estado de lectura y marca el título, párrafo o cita cuando procede. Desde el lector puedes copiar la dirección, publicar la lectura y sus subrayados en la memoria central o guardar el texto extraído como documento y abrirlo.

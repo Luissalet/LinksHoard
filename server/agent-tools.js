@@ -28,6 +28,7 @@ import { camoufoxStatus } from "./camoufox.js";
 import * as video from "./videoinsight.js";
 import * as digest from "./videodigest.js";
 import { highlightsToCards, DEFAULT_DECK } from "./cards.js";
+import { linkToApplication } from "./job-offer.js";
 import { resurface, resurfaceSettings } from "./resurface.js";
 import { readingPlan, readingPlanInput } from "./reading-plan.js";
 import { articleSource } from "./article-source.js";
@@ -552,6 +553,16 @@ export const TOOLS = [
       resend: z.boolean().default(false).describe("Send again highlights that already went; Hypatia does not duplicate a card"),
     }), { idempotentHint: true },
     (a) => highlightsToCards(a)),
+
+  tool("link_to_application",
+    "Send a saved job posting to the job tracker as an application — enviar oferta a candidaturas\nCreates the application with this link as its source, or reuses the one already made from it. Optional title and company replace what the page says. Returns ok, status, the application's address and whether it existed.\nSinónimos: guardar oferta de trabajo, mandar a candidaturas, añadir candidatura desde enlace, oferta de empleo",
+    z.object({
+      link_id: z.string().optional().describe("Saved link id"),
+      url: z.string().optional().describe("Or the saved link's URL"),
+      title: z.string().trim().max(300).optional().describe("Job title (default: the page title)"),
+      company: z.string().trim().max(300).optional().describe("Company (default: the site)"),
+    }), { idempotentHint: true, openWorldHint: true },
+    (a) => linkToApplication(a)),
 
   tool("resurface",
     "What to read today from the saved-but-unread — para leer hoy, rescata enlaces\nPicks count links (default 3) worth reading now: unread for a while (older first), favourites, ones with highlights and topics the user reads weigh more; a read link with highlights comes back for a re-read after two weeks. Never the same link twice within 14 days (30 for a re-read). The list is the same all day and changes tomorrow; each item says why (reason).\nSinónimos: qué leo hoy, algo para leer, rescatar enlaces, lecturas pendientes, qué tengo sin leer, recomiéndame un artículo",

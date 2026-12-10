@@ -4,6 +4,7 @@ import { useApp } from "../App.jsx";
 import { Page, Empty, useAction } from "./ui.jsx";
 import SaveBox from "./SaveBox.jsx";
 import LinkRow from "./LinkRow.jsx";
+import LinkPreview from "./LinkPreview.jsx";
 import SavedSearches from "./SavedSearches.jsx";
 import BatchActions from "./BatchActions.jsx";
 import { useCopilotRefresh } from "../useCopilotRefresh.js";
@@ -43,7 +44,8 @@ export default function LinkList({ title, description, state, showSave = false, 
   const [sites, setSites] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [batch, setBatch] = useState(null);
-  useEffect(() => { setBatch(null); }, [q, site, state, tagParam, cursor]);
+  const [previewId, setPreviewId] = useState(null);
+  useEffect(() => { setBatch(null); setPreviewId(null); }, [q, site, state, tagParam, cursor, favoriteOnly]);
 
   const checkLink = (id, checked) => setBatch((previous) => {
     const next = new Set(previous);
@@ -175,7 +177,12 @@ export default function LinkList({ title, description, state, showSave = false, 
               onToggleRead={toggleRead}
               onToggleArchive={toggleArchive}
               onToggleFavorite={toggleFavorite}
-            />
+              previewLabel={en ? "Preview" : "Vista previa"}
+              onTogglePreview={() => setPreviewId((id) => id === link.id ? null : link.id)}
+            >
+              {previewId === link.id && <LinkPreview key={link.fetch_status} id={link.id} en={en}
+                notify={notify} onOpen={() => open(link)} />}
+            </LinkRow>
           ))}
         </ul>
       )}

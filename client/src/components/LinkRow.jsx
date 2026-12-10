@@ -11,30 +11,35 @@ export function FetchBadge({ status }) {
   return null;
 }
 
-export default function LinkRow({ link, selected, onOpen, onToggleRead, onToggleArchive, onToggleFavorite, onSelect, checked, onCheck }) {
+export default function LinkRow({ link, selected, onOpen, onToggleRead, onToggleArchive, onToggleFavorite, onSelect, checked, onCheck, previewLabel, onTogglePreview, children }) {
   return (
-    <li className={`link-row ${selected ? "bg-[var(--soft)]" : ""}`} data-link-id={link.id} data-link-title={link.title || link.url} data-selected={selected ? "true" : undefined}>
+    <li className={`link-row ${selected ? "bg-[var(--soft)]" : ""} ${children ? "flex-wrap" : ""}`} data-link-id={link.id} data-link-title={link.title || link.url} data-selected={selected ? "true" : undefined}>
       {onCheck && <input className="mt-2 shrink-0" type="checkbox" checked={checked} onChange={(event) => onCheck(link.id, event.target.checked)} aria-label={link.title || link.url} />}
       <button type="button" className="mt-1 shrink-0" aria-label={link.read_at ? "Marcar sin leer" : "Marcar leído"} onClick={() => onToggleRead(link)}>
         <SiteChip site={link.site} />
       </button>
-      <div className="min-w-0 flex-1 cursor-pointer" onClick={() => onOpen(link)} onMouseEnter={() => onSelect?.(link.id)}>
-        <div className="flex items-center gap-2">
-          <span className="truncate font-semibold text-[14px]" style={{ opacity: link.read_at ? 0.65 : 1 }}>{link.title || link.url}</span>
-          {link.favorite && <span aria-label="Favorito" title="Favorito">★</span>}
+      <div className="min-w-0 flex-1" onMouseEnter={() => onSelect?.(link.id)}>
+        <div className="cursor-pointer" onClick={() => onOpen(link)}>
+          <div className="flex items-center gap-2">
+            <span className="truncate font-semibold text-[14px]" style={{ opacity: link.read_at ? 0.65 : 1 }}>{link.title || link.url}</span>
+            {link.favorite && <span aria-label="Favorito" title="Favorito">★</span>}
+          </div>
+          <div className="help mt-0.5 truncate text-[12px]">{link.site} · {formatDate(link.saved_at)}</div>
+          {link.excerpt && <p className="help mt-1 line-clamp-2 text-[12.5px]" style={{ color: "var(--muted)" }}>{link.excerpt}</p>}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span className="chip">{kindLabel(link.kind)}</span>
+            <FetchBadge status={link.fetch_status} />
+            {link.tags.map((t) => <span key={t} className="chip chip-accent">{t}</span>)}
+          </div>
         </div>
-        <div className="help mt-0.5 truncate text-[12px]">{link.site} · {formatDate(link.saved_at)}</div>
-        {link.excerpt && <p className="help mt-1 line-clamp-2 text-[12.5px]" style={{ color: "var(--muted)" }}>{link.excerpt}</p>}
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          <span className="chip">{kindLabel(link.kind)}</span>
-          <FetchBadge status={link.fetch_status} />
-          {link.tags.map((t) => <span key={t} className="chip chip-accent">{t}</span>)}
-        </div>
+        <button type="button" className="btn btn-sm mt-1.5" aria-expanded={Boolean(children)}
+          aria-controls={children ? `link-preview-${link.id}` : undefined} onClick={onTogglePreview}>{previewLabel}</button>
       </div>
       <div className="flex shrink-0 flex-col items-end gap-1.5">
         <button type="button" className="btn btn-sm btn-icon" title={link.favorite ? "Quitar favorito" : "Marcar favorito"} onClick={() => onToggleFavorite(link)}>{link.favorite ? "★" : "☆"}</button>
         <button type="button" className="btn btn-sm btn-icon" title={link.archived ? "Desarchivar" : "Archivar"} onClick={() => onToggleArchive(link)}>{link.archived ? "↩" : "🗄"}</button>
       </div>
+      {children}
     </li>
   );
 }

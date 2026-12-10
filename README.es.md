@@ -20,6 +20,7 @@ Funciona como un Hoard propio, con su servidor, puerto, carpeta de datos y puent
 - La biblioteca paginada filtra por sitio, etiqueta y favorito. Al volver del lector mantiene la búsqueda, los filtros y la página. Guarda una búsqueda con nombre para recuperar su sección, texto, sitio y etiqueta desde cualquier lista. Selecciona varios enlaces para añadir etiquetas, marcarlos como leídos, archivarlos o recuperarlos desde la lista.
 - Búsqueda de texto completo (SQLite FTS5, con alternativa automática `LIKE`) en título, descripción, texto, notas, etiquetas y transcripciones de vídeo.
 - Pega una lista en la Bandeja o importa una exportación de marcadores del navegador (HTML Netscape) en Ajustes. Los enlaces repetidos conservan su ficha.
+- **Vista previa** muestra el comienzo de la lectura en la biblioteca, desde donde puedes copiar su dirección en la familia o abrir el lector. Consultarla conserva el estado de lectura.
 - **Colecciones** agrupa lecturas por tema. Añade enlaces desde su ficha, ponlos en orden y comparte la dirección de la colección. Puedes guardar un dossier documental con sus extractos y abrirlo desde la colección.
 - Resumen semanal de lo guardado desde una fecha, agrupado por sitio.
 - Sugerencias de «para leer hoy» entre lo guardado sin leer, y planes de lectura que encajan textos completos sin leer en un presupuesto de minutos. Véase [docs/READING_PLAN.md](docs/READING_PLAN.md).

@@ -31,6 +31,7 @@ import { highlightsToCards, DEFAULT_DECK } from "./cards.js";
 import { resurface, resurfaceSettings } from "./resurface.js";
 import { readingPlan, readingPlanInput } from "./reading-plan.js";
 import { articleSource } from "./article-source.js";
+import { linkPreview } from "./link-preview.js";
 import { askLink } from "./article-questions.js";
 import { foldLink, foldRead, LANGS } from "./fold.js";
 import { translateLink } from "./translate.js";
@@ -234,6 +235,11 @@ export const TOOLS = [
   tool("file_reading_collection",
     "File an ordered reading collection as a document.\nIncludes saved excerpts and exact family addresses. Reuses the document when the collection has the same contents.\nSinónimos: dossier de lecturas, enviar colección a documentos, archivar colección",
     z.object({ id: z.string() }), { idempotentHint: true }, ({ id }) => fileCollection(id)),
+
+  tool("preview_link",
+    "Preview a saved reading.\nReturns its opening paragraphs, exact address and extraction status. Leaves read status unchanged.\nSinónimos: vista previa, comienzo de la lectura, echar un vistazo",
+    z.object({ id: z.string().optional(), url: z.string().optional() }), RO,
+    (input) => linkPreview(resolveLinkOrFail(input))),
 
   tool("find_in_reading",
     "Find a phrase within one saved article or its stored translations.\nReturns matching paragraphs in reading order with exact family locators. Search ignores case and accents.\nSinónimos: buscar dentro del artículo, localizar en el texto, encontrar en traducciones",

@@ -22,6 +22,7 @@ import * as family from "./hoard-link.js";
 import { highlightsToCards } from "./cards.js";
 import { videoSummary } from "./videoinsight.js";
 import { articleSource } from "./article-source.js";
+import { linkPreview } from "./link-preview.js";
 import { askLink } from "./article-questions.js";
 import { publishReading } from "./reading-memory.js";
 import { deliveryInput, deliveryTargets, readingDeliveries, sendDelivery, retryDelivery } from "./reading-deliveries.js";
@@ -149,6 +150,11 @@ export function installRoutes(app, { version, dataDirConfigured }) {
 
   // Links
   app.get("/api/links", (req, res) => res.json(links.listLinks(req.query)));
+
+  app.get("/api/links/:id/preview", (req, res) => {
+    const link = links.getLink(req.params.id);
+    return link ? res.json(linkPreview(link)) : notFound(res);
+  });
 
   app.get("/api/links/:id", (req, res) => {
     const link = links.getLink(req.params.id);

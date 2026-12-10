@@ -28,12 +28,23 @@ function useTranslation(link, notify) {
   const [progress, setProgress] = useState(null);
   const epoch = useRef(0);
   const total = link?.article_source?.paragraphs.length || 0;
-  const start = useCallback(async (target) => {
+  const start = useCallback(async (target, storedOnly = false) => {
     const run = ++epoch.current;
+    sessionStorage.setItem(`links.translation.${link.id}`, target);
     setLang(target); setItems(new Map()); setProgress({ done: 0, total, running: true });
     const merge = (out) => setItems((m) => { const next = new Map(m); for (const p of out.pairs) if (p.translation) next.set(p.paragraph_id, p.translation); return next; });
     try {
-      for (let offset = 0; offset < total; offset += 200) merge(await api.links.translate(link.id, { lang: target, offset, limit: 200, translate: false }));
+      let stored = 0;
+      for (let offset = 0; offset < total && run === epoch.current; offset += 200) {
+        const batch = await api.links.translate(link.id, { lang: target, offset, limit: 200, translate: false });
+        if (run !== epoch.current) return;
+        merge(batch);
+        stored += batch.pairs.filter((part) => part.translation).length;
+      }
+      if (storedOnly || !total) {
+        if (run === epoch.current) setProgress({ done: stored, total, running: false });
+        return;
+      }
       let done = 0;
       for (let offset = 0; offset < total && run === epoch.current; offset += TRANSLATE_STEP) {
         const out = await api.links.translate(link.id, { lang: target, offset, limit: TRANSLATE_STEP });
@@ -47,7 +58,10 @@ function useTranslation(link, notify) {
       if (run === epoch.current) { notify({ kind: "error", text: e.message }); setProgress((p) => ({ ...p, running: false, error: e.message })); }
     }
   }, [link?.id, total, notify]);
-  const stop = useCallback(() => { epoch.current++; setLang(""); setProgress(null); setItems(new Map()); }, []);
+  const stop = useCallback(() => {
+    sessionStorage.removeItem(`links.translation.${link.id}`);
+    epoch.current++; setLang(""); setProgress(null); setItems(new Map());
+  }, [link?.id]);
   return { lang, items, progress, start, stop };
 }
 
@@ -56,16 +70,17 @@ function HighlightPopover({ rect, onSave, onClose, onPassage, en }) {
   return (
     <div
       className="fixed z-20 flex gap-1 rounded-md border bg-white p-1 shadow-lg"
+      onMouseDown={(event) => event.preventDefault()} onMouseUp={(event) => event.stopPropagation()}
       style={{ left: Math.max(8, Math.min(rect.left, window.innerWidth - 295)), top: Math.max(8, rect.top - 44), borderColor: "var(--line)" }}
     >
       <button type="button" className="btn btn-sm btn-primary" onClick={onSave}>{en ? "Highlight" : "Subrayar"}</button>
       {onPassage && <button type="button" className="btn btn-sm" onClick={onPassage}>{en ? "Add passage" : "Añadir pasaje"}</button>}
-      <button type="button" className="btn btn-sm" onClick={onClose} aria-label="Cancelar">✕</button>
+      <button type="button" className="btn btn-sm" onClick={onClose} aria-label={en ? "Close" : "Cerrar"}>✕</button>
     </div>
   );
 }
 
-export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment, fromFamily, returnTo }) {
+export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment, fromFamily, returnTo, translationLang }) {
   const { notify, refresh: refreshApp } = useApp();
   const [link, setLink] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -100,6 +115,14 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   const [targetLang, setTargetLang] = useState("es");
   const [pendingFocus, setPendingFocus] = useState(null);
   const translation = useTranslation(link, notify);
+  useEffect(() => {
+    if (!link?.article_source?.paragraphs.length) return;
+    const preferred = translationLang || sessionStorage.getItem(`links.translation.${link.id}`);
+    if (preferred) {
+      setTargetLang(preferred);
+      if (translation.lang !== preferred) translation.start(preferred, true);
+    }
+  }, [translationLang, translation.start, link?.id]);
 
   const focusParagraph = useCallback((id, version) => {
     setActiveParagraph(null);
@@ -142,10 +165,11 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   }, []);
   // #/link/<id>?highlight=<highlight id>: the highlight is marked and brought into view once, when the list arrives.
   const [activeHighlight, setActiveHighlight] = useState(null);
-  const highlightShown = useRef(false);
+  const highlightShown = useRef(null);
   useEffect(() => {
-    if (fromFamily || highlightShown.current || !highlightId || !highlights.some((h) => h.id === highlightId)) return;
-    highlightShown.current = true;
+    if (!highlightId) { highlightShown.current = null; setActiveHighlight(null); return; }
+    if (fromFamily || highlightShown.current === highlightId || !highlights.some((h) => h.id === highlightId)) return;
+    highlightShown.current = highlightId;
     setActiveHighlight(highlightId);
     const element = document.getElementById(`highlight-${highlightId}`);
     element?.focus({ preventScroll: true });
@@ -180,9 +204,10 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   const missingPlace = Boolean(link && fromFamily && (paragraphId
     ? !link.article_source.paragraphs.some((paragraph) => paragraph.id === paragraphId)
     : highlightId && !highlights.some((highlight) => highlight.id === highlightId)));
+  const translatedArrival = Boolean(translationLang && translation.lang === translationLang && translation.items.has(paragraphId));
   useEffect(() => {
     if (!fromFamily || !title || missingPlace || segment !== null || (paragraphId && level !== 1)) return;
-    const target = paragraphId ? document.getElementById(paragraphId)
+    const target = paragraphId ? document.getElementById(translatedArrival ? `translation-${paragraphId}` : paragraphId)
       : highlightId ? document.getElementById(`highlight-${highlightId}`) : heading.current;
     if (!target) return;
     target.setAttribute("data-hoard-arrived", "");
@@ -191,7 +216,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     setArrival(title);
     const timeout = setTimeout(() => target.removeAttribute("data-hoard-arrived"), 4000);
     return () => { clearTimeout(timeout); target.removeAttribute("data-hoard-arrived"); };
-  }, [fromFamily, title, highlightId, paragraphId, segment, level, missingPlace]);
+  }, [fromFamily, title, highlightId, paragraphId, segment, level, missingPlace, translatedArrival]);
   useEffect(() => { load(); }, [load]);
   useCopilotRefresh(load);
   useEffect(() => {
@@ -237,13 +262,27 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
 
   const collectPassage = (input) => changePassages(() => api.links.addPassage(linkId, input), true);
   const openPassage = (item) => {
-    if (item.source.locator) {
-      openParagraph(item.source.locator);
-      return;
+    const { locator, revision, uri } = item.source;
+    const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
+    for (const key of ["paragraph", "highlight", "version", "fold", "segment", "translation"]) params.delete(key);
+    if (locator) {
+      if (revision !== link.article_source.version) { focusParagraph(locator, revision); return; }
+      params.set("paragraph", locator);
+      params.set("version", revision);
+      openParagraph(locator);
+    } else {
+      const id = uri.split("/").at(-1);
+      const target = document.getElementById(`highlight-${id}`);
+      if (!target) {
+        notify({ kind: "error", text: en ? "This highlight is no longer available." : "Este subrayado ya no está disponible." });
+        return;
+      }
+      params.set("highlight", id);
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "center" });
     }
-    const target = document.getElementById(`highlight-${item.source.uri.split("/").at(-1)}`);
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "center" });
+    const next = `#/link/${linkId}?${params}`;
+    if (window.location.hash !== next) window.location.hash = next;
   };
 
   const saveHighlight = async () => {
@@ -356,8 +395,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   }
 
   const copyAddress = async () => {
+    const locator = paragraphId && (translatedArrival ? `translation:${translation.lang}:${paragraphId}` : paragraphId);
     const uri = highlightId ? `hoard://links/highlight/${highlightId}`
-      : paragraphId ? `hoard://links/document/article-${linkId}#${paragraphId}` : `hoard://links/link/${linkId}`;
+      : locator ? `hoard://links/document/article-${linkId}#${locator}` : `hoard://links/link/${linkId}`;
     await run(() => navigator.clipboard.writeText(uri), en ? "Address copied." : "Dirección copiada.");
   };
 
@@ -462,7 +502,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
                 onClick={() => collectPassage({ paragraph_id: p.id })}>
                 {en ? "Add paragraph" : "Añadir párrafo"}
               </button>}
-              {translation.lang && translation.items.has(p.id) && <span className="reader-translation" lang={translation.lang} data-translation="1">{translation.items.get(p.id)}</span>}
+              {translation.lang && translation.items.has(p.id) && <span id={`translation-${p.id}`} tabIndex={-1} className="reader-translation" lang={translation.lang} data-translation="1">{translation.items.get(p.id)}</span>}
             </React.Fragment>)}
             {link.content_text.slice(link.article_source.paragraphs.at(-1)?.end || 0)}
           </div></FamilyLinks> : <FoldView link={link} level={level} lang={foldLang} notify={notify} onOpen={openParagraph} onAddNote={addNote} reloadKey={foldReload} />}

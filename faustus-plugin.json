@@ -21,7 +21,7 @@
     "open": [
       {"uri": "hoard://links/link/{id}", "path": "/#/link/{id}?family=1"},
       {"uri": "hoard://links/document/article-{id}", "locator": "p-{para}", "path": "/#/link/{id}?paragraph=p-{para}&family=1"},
-      {"uri": "hoard://links/document/article-{id}", "locator": "translation:{lang}:p-{para}", "path": "/#/link/{id}?paragraph=p-{para}&family=1"},
+      {"uri": "hoard://links/document/article-{id}", "locator": "translation:{lang}:p-{para}", "path": "/#/link/{id}?paragraph=p-{para}&translation={lang}&family=1"},
       {"uri": "hoard://links/document/article-{id}", "path": "/#/link/{id}?family=1"},
       {"uri": "hoard://links/document/digest-{id}", "locator": "s{segment}", "path": "/#/link/{id}?segment={segment}&family=1"},
       {"uri": "hoard://links/document/digest-{id}", "path": "/#/link/{id}?family=1"},

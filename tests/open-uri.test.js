@@ -16,7 +16,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, "faustus-plugin.json
 const CASES = [
   ["hoard://links/link/abc_1", null, "/#/link/abc_1?family=1"],
   ["hoard://links/document/article-abc_1", "p-0123456789abcdef-4", "/#/link/abc_1?paragraph=p-0123456789abcdef-4&family=1"],
-  ["hoard://links/document/article-abc_1", "translation:en:p-0123456789abcdef-2", "/#/link/abc_1?paragraph=p-0123456789abcdef-2&family=1"],
+  ["hoard://links/document/article-abc_1", "translation:en:p-0123456789abcdef-2", "/#/link/abc_1?paragraph=p-0123456789abcdef-2&translation=en&family=1"],
   ["hoard://links/document/article-abc_1", "fold:es", "/#/link/abc_1?family=1"],
   ["hoard://links/document/article-abc_1", null, "/#/link/abc_1?family=1"],
   ["hoard://links/document/digest-abc_1", "s7", "/#/link/abc_1?segment=7&family=1"],

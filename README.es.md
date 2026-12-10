@@ -22,7 +22,7 @@ Funciona como un Hoard propio, con su servidor, puerto, carpeta de datos y puent
 - Pega una lista en la Bandeja o importa una exportación de marcadores del navegador (HTML Netscape) en Ajustes. Los enlaces repetidos conservan su ficha.
 - Resumen semanal de lo guardado desde una fecha, agrupado por sitio.
 - Sugerencias de «para leer hoy» entre lo guardado sin leer, y planes de lectura que encajan textos completos sin leer en un presupuesto de minutos. Véase [docs/READING_PLAN.md](docs/READING_PLAN.md).
-- **Subrayados** reúne las citas y notas de todas las lecturas. Puedes buscar, abrir la cita exacta y copiar la página de resultados en Markdown. También puedes enviar los subrayados como tarjetas.
+- **Subrayados** reúne las citas y notas de todas las lecturas. Puedes buscar, editar la nota, abrir la cita exacta y copiar la página de resultados en Markdown. Al volver del lector se recuperan la búsqueda y la página del cuaderno. También puedes enviar los subrayados como tarjetas.
 
 ### Preguntar a un artículo guardado
 - El lector responde preguntas sobre un artículo con el modelo del Hub, con citas exactas y anclas de párrafo clicables; se avisa de citas inválidas y de texto cambiado. Las preguntas y respuestas son transitorias. Véase [docs/ARTICLE_QUESTIONS.md](docs/ARTICLE_QUESTIONS.md).
@@ -34,10 +34,11 @@ Un `hoard://app/tipo/id` en el texto del lector, en un subrayado o en las notas 
 ### Relacionado en la familia
 - El lector termina con resultados de otras aplicaciones agrupados por origen. El botón junto al título lleva a la sección y muestra el recuento cuando llegan. El servidor consulta la memoria central con el título guardado, en la esfera personal y excluyendo Links. El panel muestra la espera y permite reintentar si la consulta falla.
 - Las direcciones de familia llevan directamente al lector, párrafo, segmento de transcripción o subrayado. La llegada conserva el estado de lectura y marca el título, párrafo o cita cuando procede. Desde el lector puedes copiar la dirección, publicar la lectura y sus subrayados en la memoria central o guardar el texto extraído como documento y abrirlo.
+- **Pasajes** guarda extractos, párrafos y subrayados en el orden de selección, con la dirección y revisión de su fuente. Envía el conjunto a un cuaderno de estudio o úsalo para respaldar una hipótesis. El lector conserva los recibos y abre los resultados desde la lectura de origen.
 
 ### Plegar y traducir
 - **Plegar** muestra el texto extraído en cinco niveles con un deslizador o las teclas 1–5, + y −. Los niveles son texto completo, frases clave literales, idea clave de cada sección y por qué importa, una línea por sección y mapa de temas. El modelo del Hub genera los niveles 3–5 bajo demanda y la app los guarda por versión del texto e idioma. Los extractos enlazan al pasaje guardado y a la página original. El mapa de temas abre las secciones que abarca. Las notas siguen vinculadas a sus pasajes. El plegado está disponible como JSON a través de la API. Véase [docs/FOLD.md](docs/FOLD.md).
-- Lectura bilingüe: el lector muestra cada párrafo con su traducción debajo, en el idioma elegido, traducida por el modelo del Hub y guardada.
+- Lectura bilingüe: el lector muestra cada párrafo con su traducción debajo, en el idioma elegido, traducida por el modelo del Hub y guardada. Conserva el idioma en la sesión y abre la traducción guardada cuando la dirección la identifica.
 
 ### Vigías
 - Sigue un feed RSS/Atom, un repositorio de GitHub (versiones, etiquetas o commits) o una página normal (diferencia de texto en cada cambio), cada uno con su propio intervalo.

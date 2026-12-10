@@ -22,7 +22,7 @@ It runs as its own Hoard with its own server, port, data folder and MCP bridge. 
 - Paste a list in the inbox or import a browser bookmarks export (Netscape HTML) in Settings. Existing URLs keep their saved records.
 - Weekly digest of what was saved since a date, grouped by site.
 - "To read today" suggestions from the saved-but-unread, and reading plans that fit complete unread texts into a minute budget. See [docs/READING_PLAN.md](docs/READING_PLAN.md).
-- **Highlights** finds quotes and notes across saved readings. Open the exact quote or copy the results page as Markdown. Highlights can still be sent as flashcards.
+- **Highlights** finds quotes and notes across saved readings. Edit the note, open the exact quote or copy the results page as Markdown. Returning from a quote restores the notebook search and page. Highlights can still be sent as flashcards.
 
 ### Ask a saved article
 - The reader answers questions about an article through the Hub model, with exact quotes and clickable paragraph anchors; invalid quotes and changed text are reported. Questions and answers are transient. See [docs/ARTICLE_QUESTIONS.md](docs/ARTICLE_QUESTIONS.md).
@@ -31,13 +31,15 @@ It runs as its own Hoard with its own server, port, data folder and MCP bridge. 
 
 A `hoard://app/type/id` in the reader's text, in a highlight or in the notes becomes a compact link «app · title» that opens the exact place in the app that owns it. The reader can copy the address of the open item or quote. It can also publish the reading and its highlights to central memory or file its extracted text as a document and open the result.
 
+**Passages** collects selected text, paragraphs and highlights in selection order with exact source revisions. Send them to a study notebook or use them as evidence for a hypothesis. The reader retains receipts and opens the returned results.
+
 ### Related across the family
 - The reader ends with results from other apps, grouped by source. The shortcut next to the title jumps to the section and shows the count when results arrive. The server queries central memory with the saved title in the personal sphere and excludes Links. The section keeps looking while the memory is slow and offers a retry when it fails.
 - Family addresses open the reader, paragraph, transcript segment or highlight. Opening through the family keeps the reading state. The reader identifies the destination when it has a heading, paragraph or quote to focus.
 
 ### Fold and translate
 - **Plegar** reads saved extractions at five levels with a slider or the keys 1–5, + and −. The levels are full text, literal key sentences, the key idea of each section and why it matters, one line per section, and a map of themes. The Hub model generates levels 3–5 on request and the app keeps them by text version and language. The extracts link to the saved passage and the original page. The theme map opens the sections it covers. The notes stay attached to their passages. The fold is available as JSON through the API. See [docs/FOLD.md](docs/FOLD.md).
-- Bilingual reading: the reader shows each paragraph with its translation underneath, in the chosen language, translated by the Hub model and stored.
+- Bilingual reading: the reader shows each paragraph with its translation underneath, in the chosen language, translated by the Hub model and stored. The reader keeps the language for the session and opens a saved translation when the address names it.
 
 ### Watches
 - Follow an RSS/Atom feed, a GitHub repository (releases, tags or commits) or a plain page (text diff on every change), each on its own interval.

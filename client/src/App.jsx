@@ -55,7 +55,7 @@ function Icon({ d }) {
 }
 
 /** #/highlight/<id> (what a hoard://links/highlight/<id> URI opens): finds the highlight's link and opens its reader on it. */
-function HighlightJump({ highlightId, fromFamily }) {
+function HighlightJump({ highlightId, fromFamily, returnTo }) {
   const [failure, setFailure] = useState(null);
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -65,11 +65,12 @@ function HighlightJump({ highlightId, fromFamily }) {
         if (!live) return;
         const params = new URLSearchParams({ highlight: h.id });
         if (fromFamily) params.set("family", "1");
+        if (returnTo) params.set("from", returnTo);
         window.location.replace(`#/link/${encodeURIComponent(h.link_id)}?${params}`);
       })
       .catch((error) => { if (live) setFailure(error); });
     return () => { live = false; };
-  }, [highlightId, fromFamily, attempt]);
+  }, [highlightId, fromFamily, returnTo, attempt]);
   return <ReaderStatus failure={failure} retry={() => { setFailure(null); setAttempt(attempt + 1); }} />;
 }
 
@@ -152,7 +153,7 @@ export default function App() {
               No se pudo cargar el estado: {error}. <button type="button" className="btn-link" onClick={refresh}>Reintentar</button>
             </div>
           )}
-          {state ? <Component key={readerMatch?.[1] || route} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")} fromFamily={readerQuery.get("family") === "1"} returnTo={readerQuery.get("from")}
+          {state ? <Component key={readerMatch?.[1] || route} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")} fromFamily={readerQuery.get("family") === "1"} returnTo={readerQuery.get("from")} translationLang={readerQuery.get("translation")}
             highlightId={highlightMatch ? highlightMatch[1] : readerQuery.get("highlight")} segment={readerQuery.get("segment")} /> : !error && <p className="help p-8">Cargando…</p>}
         </main>
       </div>

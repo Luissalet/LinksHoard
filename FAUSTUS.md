@@ -20,10 +20,12 @@ Faustus reads a long saved text (web page, PDF, DOCX, EPUB, arXiv paper) level b
 
 `search_highlights` busca citas por texto, nota o título. Devuelve direcciones exactas y admite `format: "markdown"`. `update_links_batch` etiqueta, archiva, restaura o cambia el estado de lectura de un conjunto de enlaces. `import_links` importa listas de URL y marcadores. `list_links` admite `favorite` antes de paginar. `save_link` devuelve la dirección de familia de la lectura al guardarla.
 
+`reading_passages` consulta y modifica la selección ordenada de pasajes exactos de una lectura. `reading_delivery_targets` lista proyectos y cuadernos disponibles. `reading_deliveries` envía los pasajes a un cuaderno o a una hipótesis con las referencias y revisiones originales. Puede recuperar un recibo por su identificador y reintentar la misma entrega. La API y el lector comparten las operaciones y los recibos persistentes.
+
 `publish_reading` publica una lectura y sus subrayados bajo las mismas URI que el importador, e informa de qué confirmó la memoria. `file_reading` archiva el texto extraído como documento y devuelve la URI del documento y la de la lectura original.
 
 `GET /api/family/related` toma el título del enlace guardado y consulta la memoria central en la esfera personal, excluyendo Links. El lector conserva la sección común y tramita las aperturas por el Hub.
 
 ## Abrir por URI
 
-`x-family.open` resuelve enlaces, documentos y resúmenes hacia el lector. Los localizadores de párrafo y los segmentos `s<n>` abren el lugar correspondiente. `hoard://links/highlight/<id>` selecciona el subrayado. Las direcciones que llegan por el Hub conservan el estado de lectura. Los localizadores de traducción llevan al párrafo de origen. Capas, sonidos, texto en pantalla y plegados llevan a la lectura.
+`x-family.open` resuelve enlaces, documentos y resúmenes hacia el lector. Los localizadores de párrafo y los segmentos `s<n>` abren el lugar correspondiente. `hoard://links/highlight/<id>` selecciona el subrayado. Las direcciones que llegan por el Hub conservan el estado de lectura. Los localizadores de traducción enfocan la traducción guardada cuando existe y llevan al párrafo de origen cuando falta. Capas, sonidos, texto en pantalla y plegados llevan a la lectura.

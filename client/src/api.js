@@ -18,6 +18,9 @@ const qs = (params) => {
 
 export const api = {
   state: () => request("GET", "/api/state"),
+  savedSearches: () => request("GET", "/api/saved-searches"),
+  saveSearch: (data) => request("POST", "/api/saved-searches", data),
+  removeSearch: (id) => request("DELETE", `/api/saved-searches/${id}`),
   deliveryTargets: (app) => request("GET", `/api/passage-delivery-targets${qs({ app })}`),
   openFamily: (uri, locator) => request("POST", "/api/family/open", { uri, locator, start: true }),
   links: {

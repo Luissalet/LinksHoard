@@ -4,6 +4,7 @@ import { useApp } from "../App.jsx";
 import { Page, Empty, useAction } from "./ui.jsx";
 import SaveBox from "./SaveBox.jsx";
 import LinkRow from "./LinkRow.jsx";
+import SavedSearches from "./SavedSearches.jsx";
 import BatchActions from "./BatchActions.jsx";
 import { useCopilotRefresh } from "../useCopilotRefresh.js";
 
@@ -138,6 +139,9 @@ export default function LinkList({ title, description, state, showSave = false, 
       <div className="mb-4">
         <input className="field" type="search" placeholder="Buscar en título, texto, notas y etiquetas…" value={q} onChange={(e) => { setCursor(0); setQ(e.target.value); }} aria-label="Buscar enlaces" />
       </div>
+      <SavedSearches en={en} notify={notify}
+        filters={{ view: favoriteOnly ? "favoritos" : ({ unread: "bandeja", archived: "archivados" }[state] || "todo"),
+          q: q.trim(), site, tag: tagParam }} />
       {tagParam && (
         <div className="mb-3 flex items-center gap-2 text-[13px]">
           <span className="chip chip-accent">#{tagParam}</span>

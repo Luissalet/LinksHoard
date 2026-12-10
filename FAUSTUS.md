@@ -18,6 +18,8 @@ Faustus reads a long saved text (web page, PDF, DOCX, EPUB, arXiv paper) level b
 
 ## Biblioteca y familia
 
+`saved_link_searches` guarda una consulta con nombre, sección y filtros, enumera las guardadas o quita una por su identificador. Cada entrada devuelve su dirección en la biblioteca.
+
 `search_highlights` busca citas por texto, nota o título. Devuelve direcciones exactas y admite `format: "markdown"`. `update_links_batch` etiqueta, archiva, restaura o cambia el estado de lectura de un conjunto de enlaces. `import_links` importa listas de URL y marcadores. `list_links` admite `favorite` antes de paginar. `save_link` devuelve la dirección de familia de la lectura al guardarla.
 
 `reading_passages` consulta y modifica la selección ordenada de pasajes exactos de una lectura. `reading_delivery_targets` lista proyectos y cuadernos disponibles. `reading_deliveries` envía los pasajes a un cuaderno o a una hipótesis con las referencias y revisiones originales. Puede recuperar un recibo por su identificador y reintentar la misma entrega. La API y el lector comparten las operaciones y los recibos persistentes.

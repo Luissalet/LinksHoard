@@ -6,6 +6,7 @@ import { z } from "zod";
 import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
+import { savedSearchInput, savedSearches, saveSearch, removeSearch } from "./saved-searches.js";
 import { importInput, runImport } from "./imports.js";
 import { publishReading } from "./reading-memory.js";
 import { deliveryInput, deliveryTargets, readingDeliveries, sendDelivery, retryDelivery } from "./reading-deliveries.js";
@@ -201,6 +202,11 @@ export const TOOLS = [
   tool("update_links_batch",
     "Organize several saved links by ID.\nAdd tags, archive or restore links, or set their reading state. Returns updated and missing IDs.\nSinónimos: organizar enlaces, archivar en lote, etiquetar varios",
     links.batchInput, { idempotentHint: true }, links.updateLinkBatch),
+
+  tool("saved_link_searches",
+    "Save, list or remove reusable library searches.\nPass save with a name, view and optional search filters. Each result includes its reader-library path. Pass remove with an ID to remove a saved search.\nSinónimos: consultas guardadas, guardar búsqueda, vistas de la biblioteca",
+    z.object({ save: savedSearchInput.optional(), remove: z.string().optional() }), { idempotentHint: true },
+    ({ save, remove }) => save ? saveSearch(save) : remove ? removeSearch(remove) : savedSearches()),
 
   tool("search_highlights",
     "Find saved quotes by text, note or source title.\nResults carry exact family addresses. Leave q blank to browse all quotes or use format markdown to export them.\nSinónimos: subrayados, citas guardadas, buscar notas de lectura",

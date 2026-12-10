@@ -4,6 +4,7 @@ import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { mapSite } from "./sitemap.js";
 import { mapInput, startCrawl, getCrawl, listCrawls, cancelCrawl, resumeCrawl, deleteCrawl } from "./sitecrawl.js";
+import { savedSearches, saveSearch, removeSearch } from "./saved-searches.js";
 import { runImport } from "./imports.js";
 import { enqueueFetch } from "./fetcher.js";
 import { renderSharePage } from "./share.js";
@@ -73,6 +74,10 @@ export function installRoutes(app, { version, dataDirConfigured }) {
     limit: Number(req.query.limit || 50) }) }));
   app.post("/api/watch-items/:id/dismiss", (req, res) => res.json(watches.dismissItem(req.params.id, true)));
   app.post("/api/watch-items/:id/undismiss", (req, res) => res.json(watches.dismissItem(req.params.id, false)));
+
+  app.get("/api/saved-searches", (req, res) => res.json(savedSearches()));
+  app.post("/api/saved-searches", (req, res) => res.json(saveSearch(req.body || {})));
+  app.delete("/api/saved-searches/:id", (req, res) => res.json(removeSearch(req.params.id)));
 
   // Links
   app.get("/api/links", (req, res) => res.json(links.listLinks(req.query)));

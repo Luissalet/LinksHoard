@@ -17,7 +17,7 @@ Funciona como un Hoard propio, con su servidor, puerto, carpeta de datos y puent
 - Los enlaces a PDF, DOCX y EPUB se leen como texto (los párrafos se reconstruyen a partir de la maquetación del PDF y se eliminan las cabeceras repetidas). En una página de resumen o HTML de arXiv, la app usa el PDF del artículo si puede leerlo y recurre al texto de la página guardada si falla.
 - Una extensión para navegadores Chromium (`extension/`) captura la página tal como la muestra el navegador, incluso con una sesión iniciada, o el PDF, DOCX o EPUB abierto. Envía el contenido a Links y abre el enlace guardado en el nivel 2 de Plegar.
 - Lector con tamaño de letra ajustable, URL original, sitio, autor y tiempo de lectura; selecciona texto para subrayarlo con una nota opcional.
-- La biblioteca paginada filtra por sitio, etiqueta y favorito. Al volver del lector mantiene la búsqueda, los filtros y la página. Selecciona varios enlaces para añadir etiquetas, marcarlos como leídos, archivarlos o recuperarlos desde la lista.
+- La biblioteca paginada filtra por sitio, etiqueta y favorito. Al volver del lector mantiene la búsqueda, los filtros y la página. Guarda una búsqueda con nombre para recuperar su sección, texto, sitio y etiqueta desde cualquier lista. Selecciona varios enlaces para añadir etiquetas, marcarlos como leídos, archivarlos o recuperarlos desde la lista.
 - Búsqueda de texto completo (SQLite FTS5, con alternativa automática `LIKE`) en título, descripción, texto, notas, etiquetas y transcripciones de vídeo.
 - Pega una lista en la Bandeja o importa una exportación de marcadores del navegador (HTML Netscape) en Ajustes. Los enlaces repetidos conservan su ficha.
 - Resumen semanal de lo guardado desde una fecha, agrupado por sitio.

@@ -12,6 +12,8 @@ Faustus reads a long saved text (web page, PDF, DOCX, EPUB, arXiv paper) level b
 
 ## Photo posts and post reading
 
+`video_digest_read` with `level="repositories"` groups GitHub references in saved screen OCR and the source post. Inspect `repositories[].citations` for the quote, photo or frame time. Open the saved frame through the digest files endpoint when `file` is present, or use `video_frame`. Truncated references have a null URL. A complete address is still unverified. No network request or new OCR is needed.
+
 `video_digest` also takes a carousel of photos (Instagram, X, Threads): it collects the pictures (the post's own listing, or the originals through gallery-dl with the saved session), reads each one (caption, OCR, a description by the Sparks vision model) and returns the same layered dossier, one chapter per photo, with the photo the link opened (`?img_index=7`) marked. `video_digest_read` cuts by photo numbers, `video_frame` returns one photo by number (no number: the opened one), `video_find` names the photo of a hit and `video_ask` cites the caption (`p0`) and each photo's text (`v3`). The speech service is started through the Hub by starting Talos's Hoard, which holds Funes, and waited for.
 
 `read_post` tries the Chromium profile of Links, then gallery-dl with the saved session, then Camoufox when `media_tools` reports it installed (a Firefox without automation traces, one persistent profile per site under `sessions/camoufox`, fed the saved session's cookies); `via` in the answer says which one read the post.

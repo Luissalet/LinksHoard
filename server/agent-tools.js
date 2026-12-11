@@ -788,10 +788,10 @@ export const TOOLS = [
     }),
 
   tool("video_digest_read",
-    "Read one layer or one time span of a video digest — leer el digest, tramo del vídeo\nReturns the text of a finished digest: brief (card + chapter index), card, index, visual (every segment with literal screen text), sound (what the soundtrack sounds like, generated), transcript (literal, timed) or full. from/to (seconds or m:ss; photo numbers in a post of photos) cut the visual and transcript layers to that span, so a long video is read piece by piece.\nSinónimos: lee la transcripción, qué dice entre el minuto 3 y el 5, qué sale en pantalla, capa visual del vídeo",
+    "Read one layer or one time span of a video digest — leer el digest, tramo del vídeo\nReturns the text of a finished digest: brief (card + chapter index), card, index, visual (every segment with literal screen text), sound (what the soundtrack sounds like, generated), transcript (literal, timed), repositories (group GitHub URLs and truncated references in source post and OCR by photo/time, preserving quotes, no network) or full. from/to (seconds or m:ss; photo numbers in a post of photos) cut the visual and transcript layers to that span, so a long video is read piece by piece.\nSinónimos: lee la transcripción, qué dice entre el minuto 3 y el 5, qué sale en pantalla, capa visual del vídeo",
     z.object({
       id: z.string().optional(), url: z.string().optional(),
-      level: z.enum(["brief", "card", "index", "visual", "sound", "transcript", "full"]).default("brief"),
+      level: z.enum(["brief", "card", "index", "visual", "sound", "transcript", "full", "repositories"]).default("brief"),
       from: z.union([z.string(), z.number()]).optional(), to: z.union([z.string(), z.number()]).optional(),
       max_chars: z.number().int().min(1000).max(400000).default(60000),
     }), RO,

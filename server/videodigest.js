@@ -28,13 +28,14 @@ import { enqueueFetch } from "./fetcher.js";
 import { runProcess, runCapture } from "./hoard-commons/media.js";
 import { docsOcrImage, isUnavailable } from "./hoard-commons/fam-services.js";
 import * as core from "./digest-core.js";
+import { repositoryLayer } from "./digest-repositories.js";
 import * as sound from "./sentidos-tools.js";
 import * as photos from "./photos.js";
 import { ensureService } from "./fam-start.js";
 
 export const DIGEST_VERSION = 1;
 const LAYERS = ["card", "index", "visual", "sound", "transcript", "full"];
-export const LEVELS = [...LAYERS, "brief"]; // brief = card + index, the default first read
+export const LEVELS = [...LAYERS, "brief", "repositories"]; // brief = card + index, the default first read
 
 // ---------------------------------------------------------------------------
 // settings
@@ -165,6 +166,10 @@ export function digestView(linkId, { level = null, from = null, to = null, maxCh
   const login = row.status === "failed" ? media.loginNeeded(link.url_original || link.url, row.error) : null;
   if (login) out.login = login;
   if (level && ["done", "partial"].includes(row.status)) {
+    if (level === "repositories") {
+      const layer = repositoryLayer(readModel(linkId), { from, to }, maxChars);
+      return { ...out, ...layer, level, tokens: core.textTokens(layer.text) };
+    }
     const text = readLayer(linkId, level, { from, to });
     if (text !== null) {
       const cut = maxChars && text.length > maxChars;

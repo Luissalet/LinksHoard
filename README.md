@@ -68,6 +68,7 @@ A URL sent by another app keeps its original references in the reader, with a sh
 ### Video
 - **Insight** produces a searchable transcript with timestamps (Funes through Hoard Link, or local faster-whisper) and scene-change key frames (up to 24 by default). Analyse a download, attach a video file to a saved link or give the path to a local video.
 - **Digest** stores a video dossier in layers for reading, questions and search. It can download and transcribe the video, read on-screen text with OCR, and write chapters and a summary with the Hub model. The available layers depend on the configured services. An optional export folder receives a copy. See [docs/VIDEO_DIGEST.md](docs/VIDEO_DIGEST.md).
+- In a finished or partial digest, open **GitHub** to inspect repository references from the original post and saved OCR. Open a photo or frame next to the exact quote. Repeated addresses share one entry. Clipped references remain unlinked. Reading this layer never contacts GitHub.
 - **Photo posts**: a carousel of photos (Instagram, X, Threads…) is digested picture by picture, with the same layers: the caption, OCR and a description of each photo, a summary, and the photo the link opened (`?img_index=7`) marked. Questions, search and `video_frame` (by photo number) work on it.
 
 ### Listen

@@ -65,6 +65,7 @@ Un `hoard://app/tipo/id` en el texto del lector, en un subrayado o en las notas 
 ### Vídeo
 - **Análisis** genera una transcripción buscable con marcas de tiempo (Funes a través de Hoard Link, o faster-whisper local) y fotogramas clave por cambio de escena (hasta 24 por defecto). Analiza una descarga, adjunta un archivo de vídeo a un enlace guardado o indica la ruta de un vídeo local.
 - **Digest** guarda un dosier de vídeo por capas para leerlo, hacer preguntas y buscar en él. Puede descargar y transcribir el vídeo, leer el texto en pantalla por OCR y escribir capítulos y un resumen con el modelo del Hub. Las capas disponibles dependen de los servicios configurados. Se puede guardar una copia en una carpeta de exportación. Véase [docs/VIDEO_DIGEST.md](docs/VIDEO_DIGEST.md).
+- Abre **GitHub** en un digest listo o parcial para revisar las referencias del texto original y el OCR guardado. Cada cita permite volver a la foto o al fotograma. Las direcciones repetidas comparten una entrada y las recortadas quedan sin enlace. Leer esta capa no consulta GitHub.
 - **Publicaciones de fotos**: un carrusel (Instagram, X, Threads…) se digiere foto a foto, con las mismas capas: el texto de la publicación, OCR y descripción de cada foto, un resumen y la foto que traía el enlace (`?img_index=7`) marcada. Las preguntas, la búsqueda y `video_frame` (por número de foto) funcionan sobre él.
 
 ### Escuchar

@@ -15,17 +15,43 @@ const STAGES = { media: "vídeo y transcripción", metadata: "datos de la public
 const TABS = [
   { level: "brief", label: "Ficha e índice" },
   { level: "visual", label: "Pantalla (OCR)" },
+  { level: "repositories", label: "GitHub" },
   { level: "sound", label: "Qué suena" },
   { level: "transcript", label: "Transcripción" },
 ];
 const fmt = (n) => (n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n ?? 0));
 
 /** The layered digest of a video for an assistant (server/videodigest.js): state, cost in tokens, contact sheet, layers and questions. */
+function Repositories({ groups, linkId }) {
+  return (
+    <div className="mt-3 max-h-[520px] space-y-3 overflow-auto text-[13px]" data-testid="digest-repositories">
+      <p className="help">Referencias del texto original y del OCR. Comprueba las citas antes de usar los enlaces.</p>
+      {groups.map(({ name, status, url, citations }) => (
+        <article className="rounded-md border p-3" style={{ borderColor: "var(--line)", overflowWrap: "anywhere" }} key={status + name}>
+          {url ? <a href={url} target="_blank" rel="noreferrer" className="font-semibold underline">{name}</a>
+            : <><strong>{name}…</strong> <span className="chip chip-warn">Recortada</span></>}
+          <ul className="mt-2 space-y-2">
+            {citations.map((c, i) => (
+              <li key={i}>
+                {c.ref === "p0" ? <span className="chip">{c.label}</span>
+                  : <a className="chip underline" href={c.file ? api.videoDigest.fileUrl(linkId, c.file) : api.videoDigest.frameUrl(linkId, c.photo ?? c.t_s)}
+                      target="_blank" rel="noreferrer" title="Abrir imagen de origen">{c.label}</a>}
+                <q className="ml-2 whitespace-pre-wrap">{c.quote}</q>
+              </li>
+            ))}
+          </ul>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 export default function VideoDigest({ linkId, kind, notify }) {
   const [view, setView] = useState(null);
   const [focus, setFocus] = useState("");
   const [tab, setTab] = useState("brief");
   const [text, setText] = useState("");
+  const [repositories, setRepositories] = useState([]);
   const [busy, setBusy] = useState(false);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState(null);
@@ -43,8 +69,16 @@ export default function VideoDigest({ linkId, kind, notify }) {
   }, [running, load]);
   const ready = view && ["done", "partial"].includes(view.status);
   useEffect(() => {
-    if (!ready) { setText(""); return; }
-    api.videoDigest.get(linkId, tab).then((v) => setText(v.text || "")).catch(() => setText(""));
+    let active = true;
+    setText("");
+    setRepositories([]);
+    if (!ready) return;
+    api.videoDigest.get(linkId, tab).then((v) => {
+      if (!active) return;
+      setText(v.text || "");
+      setRepositories(v.repositories || []);
+    }).catch(() => { if (active) setText("No se pudo leer esta capa."); });
+    return () => { active = false; };
   }, [ready, tab, linkId, view?.finished_at]);
 
   if (!view) return null;
@@ -114,7 +148,8 @@ export default function VideoDigest({ linkId, kind, notify }) {
             ))}
             <button type="button" className="btn btn-sm" disabled={!text} onClick={copy}>Copiar</button>
           </div>
-          <pre className="mt-3 max-h-[520px] overflow-auto whitespace-pre-wrap rounded-md p-3 text-[13px]" style={{ background: "var(--panel, rgba(127,127,127,.08))" }} data-testid="digest-text">{text || "…"}</pre>
+          {tab === "repositories" && repositories.length ? <Repositories groups={repositories} linkId={linkId} /> :
+          <pre className="mt-3 max-h-[520px] overflow-auto whitespace-pre-wrap rounded-md p-3 text-[13px]" style={{ background: "var(--panel, rgba(127,127,127,.08))" }} data-testid="digest-text">{text || "…"}</pre>}
           <form onSubmit={ask} className="mt-4 flex flex-wrap items-center gap-2">
             <input className="field field-sm min-w-[240px] flex-1" placeholder="Pregúntale al vídeo (responde con citas y minuto)" value={question} onChange={(e) => setQuestion(e.target.value)} />
             <button type="submit" className="btn btn-sm" disabled={asking || !question.trim()}>{asking ? "Pensando…" : "Preguntar"}</button>

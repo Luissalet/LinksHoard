@@ -51,6 +51,12 @@ When the link is a carousel of photos (an Instagram or X post with pictures, a T
 - `video_digest_read` / `GET /api/links/:id/digest?level=transcript&from=3:00&to=5:00`: one layer (`brief`, `card`, `index`, `visual`, `sound`, `transcript`, `full`) or one span.
 - The **sound layer** (`sound.md`, level `sound`): `audio_timeline` of the video's soundtrack by Sentidos (first 30 minutes, `sound_max_s`), with the card line *Suena*, a line per chapter in the index, the sections in the search (`video_find`, `where: sound`) and as citable passages of `video_ask` (`a1`, `a2`…). Without Sentidos the digest still finishes (never partial for this), says so in its warnings and adds the layer the next time it is asked for with the engine ready. It is the slowest step of a short video (about two minutes for an 18 s reel), so it runs **alongside** the chapters and the summary instead of before them, and it can be left out for one digest with `sound: false` (`POST /api/links/:id/digest` body or the `video_digest` tool) or for all of them with the `sound` setting. See [SENTIDOS.md](SENTIDOS.md).
 
+## Repository references
+
+Choose **GitHub** in a finished or partial digest, request `GET /api/links/:id/digest?level=repositories` or call `video_digest_read` with `level: "repositories"`. The layer reads the saved post and frame OCR locally. Generated descriptions are excluded. It neither contacts GitHub nor registers a repository.
+
+The response groups addresses by owner and repository, ignoring case, a trailing `.git` and deeper paths. `repositories[].citations` retains every matching quote and its post, photo number or frame time. The saved frame can be read at `/api/links/:id/digest/files/{file}`. When a range is selected with `from` or `to`, only images in that range contribute. A clipped name ending in an ellipsis has status `truncated` and no URL. A `complete` reference is syntactically complete, not proof of existence. OCR can omit characters without visible clipping. Check the original image before using the address.
+
 ## Interfaces
 
 - App: **Vídeos** page (paste a link, optional focus, list of digests) and the **Digest para asistentes** panel of a saved link (state, token chips, mosaic, layers, copy, questions). Settings in **Ajustes → Digest de vídeos**.

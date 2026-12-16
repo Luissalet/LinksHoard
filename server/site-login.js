@@ -326,7 +326,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const alive = (proc) => proc && proc.exitCode === null && proc.signalCode === null;
 
 /** Starts the browser on Links' profile with the DevTools port on 127.0.0.1 and waits for its WebSocket address. */
-async function launch(browser, extraArgs, { timeoutMs = 25000 } = {}) {
+async function launch(browser, extraArgs, { timeoutMs = 25000, visible = false } = {}) {
   const profile = profileDir(browser);
   fs.mkdirSync(profile, { recursive: true });
   const portFile = path.join(profile, "DevToolsActivePort");
@@ -335,7 +335,7 @@ async function launch(browser, extraArgs, { timeoutMs = 25000 } = {}) {
   const proc = spawn(cmd, [...pre,
     `--user-data-dir=${profile}`, "--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1",
     "--no-first-run", "--no-default-browser-check", ...extraArgs,
-  ], { stdio: "ignore", windowsHide: false });
+  ], { stdio: "ignore", windowsHide: !visible });
   proc.on("error", () => { /* reported through waitPort */ });
   const end = Date.now() + timeoutMs;
   while (Date.now() < end) {
@@ -481,7 +481,7 @@ async function openWindow(c) {
   if (!browser) throw noBrowser();
   c.launchedMs = Date.now();
   noSessionRestore(browser);
-  c.handle = await launch(browser, ["--new-window", "about:blank"]);
+  c.handle = await launch(browser, ["--new-window", "about:blank"], { visible: true });
   c.handle.proc.on("exit", () => { onExit(c).catch(() => {}); });
   const handle = c.handle;
   await onlyTab(handle.ws, site.url).catch(() => {});

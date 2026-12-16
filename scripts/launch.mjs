@@ -18,6 +18,7 @@ for (let attempt = 0; attempt < 50; attempt++) {
 }
 console.log(`Abriendo ${url}`);
 if (process.platform === "win32") {
-  spawn("cmd.exe", ["/d", "/s", "/c", `start "" "${url}"`], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+  // a program without a console of its own hands the address to the default browser: nothing flashes on the desktop
+  spawn("rundll32.exe", ["url.dll,FileProtocolHandler", url], { stdio: "ignore", windowsHide: true }).unref();
 }
 process.exitCode = await new Promise((resolve) => child.once("exit", (code) => resolve(code || 0)));

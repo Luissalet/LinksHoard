@@ -14,11 +14,10 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 
 import numpy as np
 
-from . import audio, config
+from . import _proc, audio, config
 
 FRAME_W, FRAME_H = 96, 54
 
@@ -51,7 +50,7 @@ def frame_diff(path):
         except Exception:
             pass
     fps = (audio.probe(path).get('video') or {}).get('fps') or 30.0
-    p = subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-i', path, '-an', '-vf',
+    p = _proc.run(['ffmpeg', '-v', 'error', '-nostdin', '-i', path, '-an', '-vf',
                         f'scale={FRAME_W}:{FRAME_H}:flags=area,format=gray', '-f', 'rawvideo', '-'], capture_output=True)
     if p.returncode != 0 or not p.stdout:
         raise audio.AudioError(f'cannot decode the picture of {path}: {p.stderr.decode(errors="replace")[:200]}')
@@ -92,7 +91,7 @@ def cuts(path, method='diff', threshold=0.3, min_gap=0.2, cache=True):
     f = _cache(f'cuts_{k}.json')
     if cache and os.path.exists(f):
         return json.load(open(f))
-    p = subprocess.run(['ffmpeg', '-hide_banner', '-nostdin', '-i', path, '-an', '-vf',
+    p = _proc.run(['ffmpeg', '-hide_banner', '-nostdin', '-i', path, '-an', '-vf',
                         f"scale=320:-2,select='gt(scene,{threshold})',showinfo", '-f', 'null', '-'],
                        capture_output=True, text=True, errors='replace')
     ts = [float(m) for m in re.findall(r'pts_time:([0-9.]+)', p.stderr)]
@@ -108,7 +107,7 @@ def frame(path, t, width=320):
     """one frame at time t as a PIL image"""
     from PIL import Image
     import io
-    p = subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-ss', f'{max(0.0, t):.3f}', '-i', path, '-frames:v', '1',
+    p = _proc.run(['ffmpeg', '-v', 'error', '-nostdin', '-ss', f'{max(0.0, t):.3f}', '-i', path, '-frames:v', '1',
                         '-vf', f'scale={width}:-2', '-f', 'image2pipe', '-vcodec', 'png', '-'], capture_output=True)
     if p.returncode != 0 or not p.stdout:
         return None

@@ -8,5 +8,7 @@ data/
 .venv-sentidos/
 __pycache__/
 *.pyc
+.faustus/
+.faustus-tmp/
 OBJETIVOS.md
 PENDIENTES.md

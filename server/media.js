@@ -519,6 +519,7 @@ export function revealCommand(file, platform = process.platform) {
   return { cmd: "xdg-open", args: [path.dirname(file)], verbatim: false };
 }
 
+// The file manager is the window the person asked for: the one launch here that is meant to be seen.
 let revealRunner = (command) => {
   try {
     const child = spawn(command.cmd, command.args, { detached: true, stdio: "ignore", windowsHide: false, windowsVerbatimArguments: !!command.verbatim });

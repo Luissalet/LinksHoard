@@ -16,11 +16,10 @@ at -3 dB per channel: correlated stereo reads up to +3 dB hotter than mean(L, R)
 import hashlib
 import json
 import os
-import subprocess
 
 import numpy as np
 
-from . import config
+from . import _proc, config
 
 SR = 48000
 AUDIO_EXTS = {'.wav', '.flac', '.ogg', '.oga', '.opus', '.mp3', '.m4a', '.aac', '.aif', '.aiff', '.wma'}
@@ -78,7 +77,7 @@ def replace_quietly(tmp, dst, tries=5):
 
 def _src_channels(path):
     try:
-        out = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=channels',
+        out = _proc.run(['ffprobe', '-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=channels',
                               '-of', 'csv=p=0', path], capture_output=True, text=True, timeout=60).stdout.strip()
         return int(out.splitlines()[0]) if out else 0
     except Exception:  # noqa: BLE001
@@ -105,7 +104,7 @@ def _ffmpeg_reason(err):
 
 def _decode(path, sr, ch):
     up = ch == 2 and _src_channels(path) == 1  # ffmpeg would upmix mono at -3 dB; duplicate at unity instead
-    p = subprocess.run(['ffmpeg', '-v', 'error', '-nostdin', '-i', path, '-vn', '-f', 'f32le', '-acodec', 'pcm_f32le',
+    p = _proc.run(['ffmpeg', '-v', 'error', '-nostdin', '-i', path, '-vn', '-f', 'f32le', '-acodec', 'pcm_f32le',
                         '-ac', '1' if up else str(ch), '-ar', str(sr), '-'], capture_output=True)
     err = p.stderr.decode(errors='replace')
     if p.returncode != 0 or not p.stdout:
@@ -167,7 +166,7 @@ def duration(path):
 def probe(path):
     """ffprobe summary: codec, sample rate, channels, kbps, duration, has_video"""
     try:
-        out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries',
+        out = _proc.run(['ffprobe', '-v', 'error', '-show_entries',
                               'stream=codec_type,codec_name,sample_rate,channels,bit_rate,width,height,r_frame_rate:'
                               'stream_disposition=attached_pic:'
                               'format=duration,bit_rate', '-of', 'json', path],

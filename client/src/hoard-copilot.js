@@ -24,12 +24,14 @@ export async function linksContext({ route, getLink, forms = [], editor = {}, se
       link.article_source.paragraphs.some(p => p.id === paragraph)) {
     objects.push({ kind: "paragraph", object_id: paragraph });
   }
+  const collection = route.match(/^colecciones\/([^?]+)/);
+  if (collection) objects.push({ kind: "collection", object_id: decodeURIComponent(collection[1]) });
   return {
     ...(link ? { project: { external_project_id: String(link.id), title: link.title || link.url } } : {}),
     active_objects: objects,
     selection: selection ? { kind: "text", text: selection } : null,
     view: { route, section: match ? "reader" : route.split("?")[0], locale: "es",
-      forms, editor, native_read_tool: "read_link" },
+      forms, editor, native_read_tool: collection ? "context_pack" : "read_link" },
   };
 }
 

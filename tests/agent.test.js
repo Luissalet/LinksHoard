@@ -6,7 +6,7 @@ import path from "node:path";
 import { bootServer, waitFetched, serveText, FIXTURE_ARTICLE } from "./helpers.js";
 import { TOOLS } from "../server/agent-tools.js";
 
-const EXPECTED = ["save_link", "import_links", "list_links", "search_links", "update_links_batch", "reading_from_reference", "family_delivery_get", "reading_collections", "file_reading_collection", "preview_link", "find_in_reading", "find_family_references", "reading_references", "reading_queue", "reading_point", "saved_link_searches", "search_highlights", "reading_passages", "reading_delivery_targets", "reading_deliveries", "file_reading", "publish_reading", "read_link", "read_link_paragraphs", "ask_link", "fold_link", "fold_read", "translate_link", "tag_link", "edit_link", "mark_link", "add_highlight", "import_video_transcript", "link_digest", "refetch_link", "delete_link", "watch_add", "watch_list_preview", "watch_list", "watch_items", "watch_check", "watch_dismiss", "watch_remove", "highlights_to_cards", "link_to_application", "resurface", "reading_plan", "list_tags", "media_download", "media_status", "media_cancel", "media_retry", "media_probe", "media_info", "media_subtitles", "media_audio_for_asr", "media_tools", "site_sessions", "site_login", "site_logout", "read_post", "media_delete", "link_video", "link_video_analyze", "link_video_search", "video_digest", "video_digest_read", "video_ask", "video_find", "video_frame", "video_digests", "audio_describe", "audio_match", "audio_find", "audio_timeline", "audio_measure", "map_site", "crawl_site", "crawl_status", "crawl_delete", "audio_realness", "audio_sheet", "audio_status", "listen_link", "listen_status", "listen_position", "listen_queue", "listen_delete"];
+const EXPECTED = ["links_link_health", "save_link", "import_links", "list_links", "search_links", "update_links_batch", "reading_from_reference", "family_delivery_get", "reading_collections", "context_pack", "file_reading_collection", "preview_link", "find_in_reading", "find_family_references", "reading_references", "reading_queue", "reading_point", "saved_link_searches", "search_highlights", "reading_passages", "reading_delivery_targets", "reading_deliveries", "file_reading", "publish_reading", "read_link", "read_link_paragraphs", "ask_link", "fold_link", "fold_read", "translate_link", "tag_link", "edit_link", "mark_link", "add_highlight", "import_video_transcript", "link_digest", "refetch_link", "delete_link", "watch_add", "watch_list_preview", "watch_list", "watch_items", "watch_check", "watch_dismiss", "watch_remove", "highlights_to_cards", "link_to_application", "resurface", "reading_plan", "list_tags", "media_download", "media_status", "media_cancel", "media_retry", "media_probe", "media_info", "media_subtitles", "media_audio_for_asr", "media_tools", "site_sessions", "site_login", "site_logout", "read_post", "media_delete", "link_video", "link_video_analyze", "link_video_search", "video_digest", "video_digest_read", "video_ask", "video_find", "video_frame", "video_digests", "audio_describe", "audio_match", "audio_find", "audio_timeline", "audio_measure", "map_site", "crawl_site", "crawl_status", "crawl_delete", "audio_realness", "audio_sheet", "audio_status", "listen_link", "listen_status", "listen_position", "listen_queue", "listen_delete"];
 
 let s, fixture;
 before(async () => {
@@ -172,4 +172,23 @@ test("delete_link is irreversible and reports 400/404 style resolution errors ot
   assert.equal(del.body.deleted.id, linkId);
   const again = await s.agent("delete_link", { id: linkId });
   assert.equal(again.status, 400);
+});
+
+test("a context pack is as long as the caller asked for, not cut at the size of an ordinary answer", async () => {
+  const text = Array.from({ length: 900 }, (_, i) => `Párrafo ${i} con bastante texto para ocupar sitio en el paquete.`).join("\n");
+  const { createLink, applyFetchResult } = await import("../server/links.js");
+  const { link } = createLink({ url: "https://example.test/pack", tags: [], note: "", source: "agent" });
+  applyFetchResult(link.id, { title: "Largo", content_text: text, fetch_status: "ok", fetch_error: "", excerpt: "", word_count: 9000, kind: "article" });
+  const { default: express } = await import("express");
+  const { installAgentRoutes } = await import("../server/agent-routes.js");
+  const app = express(); app.use(express.json()); installAgentRoutes(app, { token: "t" });
+  const server = await new Promise((resolve) => { const l = app.listen(0, "127.0.0.1", () => resolve(l)); });
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api/agent/call`, { method: "POST",
+      headers: { "content-type": "application/json", authorization: "Bearer t" },
+      body: JSON.stringify({ name: "context_pack", arguments: { ids: [link.id], detail: "full", budget_tokens: 12000 } }) });
+    const pack = await res.json();
+    assert.equal(res.status, 200);
+    assert.ok(pack.text.length > 30000, String(pack.text?.length));
+  } finally { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); }
 });

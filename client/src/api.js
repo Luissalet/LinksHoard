@@ -21,6 +21,7 @@ export const api = {
   collections: () => request("GET", "/api/collections"),
   collection: (id) => request("GET", `/api/collections/${id}`),
   createCollection: (data) => request("POST", "/api/collections", data),
+  contextPack: (data) => request("POST", "/api/context-pack", data),
   fileCollection: (id) => request("POST", `/api/collections/${id}/document`),
   editCollection: (id, data) => request("PATCH", `/api/collections/${id}`, data),
   removeCollection: (id) => request("DELETE", `/api/collections/${id}`),

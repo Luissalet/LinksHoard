@@ -14,6 +14,8 @@ import { readOrCreateToken } from "./hoard-commons/server.js";
 import * as family from "./hoard-link.js";
 
 export const CAP_BYTES = 20000; // the shared default of makeAgentRoutes
+// the caller says how long a context pack may be (budget_tokens), so the cap would only break what it asked for
+export const OWN_BUDGET = ["context_pack"];
 // tool -> the argument that skips results, and the answer field that gives its next value
 export const PAGING = {
   search_links: { arg: "offset", next: "next_offset" },
@@ -30,5 +32,5 @@ export const loadToken = (dataDir) => readOrCreateToken(path.join(dataDir, "mcp-
 
 export function installAgentRoutes(app, { token }) {
   const tools = TOOLS.map((tool) => ({ ...tool, fitItems: fitSpec(tool.name) }));
-  makeAgentRoutes({ app: "links", tools, z, token, capLimit: CAP_BYTES, instructions: AGENT_INSTRUCTIONS, recordCall: family.recordCall }).install(app);
+  makeAgentRoutes({ app: "links", tools, z, token, capLimit: CAP_BYTES, uncappedTools: OWN_BUDGET, instructions: AGENT_INSTRUCTIONS, recordCall: family.recordCall }).install(app);
 }

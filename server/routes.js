@@ -6,6 +6,7 @@ import { mapSite } from "./sitemap.js";
 import { mapInput, startCrawl, getCrawl, listCrawls, cancelCrawl, resumeCrawl, deleteCrawl } from "./sitecrawl.js";
 import { fileCollection } from "./collection-document.js";
 import { collections, getCollection, createCollection, editCollection, deleteCollection, changeCollection } from "./reading-collections.js";
+import { contextPack } from "./context-pack.js";
 import { findInReading } from "./reading-search.js";
 import { readingReferences, linkReadingReference, unlinkReadingReference, findFamilyReferences } from "./reading-references.js";
 import { readingQueue, changeReadingQueue, queuedReading } from "./reading-queue.js";
@@ -106,6 +107,11 @@ export function installRoutes(app, { version, dataDirConfigured }) {
       const result = await fileCollection(req.params.id);
       return result ? res.json(result) : notFound(res);
     } catch (error) { next(error); }
+  });
+
+  app.post("/api/context-pack", (req, res) => {
+    const result = contextPack(req.body || {});
+    return result ? res.json(result) : notFound(res);
   });
 
   app.post("/api/collections/:id/entries", (req, res) => {

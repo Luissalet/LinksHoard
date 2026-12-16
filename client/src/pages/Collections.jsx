@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { Empty, Page, useAction } from "../components/ui.jsx";
 import { useApp } from "../App.jsx";
+import ContextPack from "../components/ContextPack.jsx";
 import { useCopilotRefresh } from "../useCopilotRefresh.js";
 
 export default function Collections({ collectionId }) {
@@ -118,6 +119,7 @@ export default function Collections({ collectionId }) {
         </button>
       </>}>
         {editing && form}
+        {data.items.length > 0 && <ContextPack key={data.id} collection={data} en={en} notify={notify} onSaved={setData} />}
         {data.items.length === 0 ? <Empty text={msg("Use Add to collection from any saved reading.", "Usa «Añadir a colección» desde una lectura guardada.")} /> : (
           <ol className="divide-y divide-[var(--line)]">
             {data.items.map((item, index) => {

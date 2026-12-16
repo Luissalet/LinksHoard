@@ -22,6 +22,11 @@ export default function BatchActions({ state, selected, visible, onStart, onCanc
       {en ? "Select links" : "Seleccionar enlaces"}
     </button>
   );
+  const gather = async () => {
+    const name = `${en ? "Pack of" : "Paquete del"} ${new Date().toLocaleDateString(en ? "en-GB" : "es-ES", { day: "numeric", month: "long" })}`;
+    const out = await run(() => api.createCollection({ name, links: [...selected] }));
+    if (out) window.location.hash = out.path;
+  };
   return (
     <section className="panel mb-3 flex flex-wrap items-end gap-2" aria-label={en ? "Organize links" : "Organizar enlaces"}>
       <span className="help self-center" role="status">{selected.size} {en ? "selected" : "seleccionados"}</span>
@@ -33,6 +38,9 @@ export default function BatchActions({ state, selected, visible, onStart, onCanc
       </button>
       <button className="btn" type="button" onClick={() => apply({ read: true })} disabled={busy || !selected.size}>
         {en ? "Mark as read" : "Marcar como leídos"}
+      </button>
+      <button className="btn" type="button" onClick={gather} disabled={busy || !selected.size}>
+        {en ? "Gather for a chat" : "Reunir para un chat"}
       </button>
       <form className="flex min-w-0 flex-wrap items-end gap-2" onSubmit={(event) => {
         event.preventDefault();

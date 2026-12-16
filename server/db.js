@@ -395,7 +395,11 @@ const MIGRATIONS = [
   `
   ALTER TABLE reading_collections ADD COLUMN document_uri TEXT NOT NULL DEFAULT '';
   ALTER TABLE reading_collections ADD COLUMN document_revision TEXT NOT NULL DEFAULT '';
-  `,];
+  `,
+  `
+  ALTER TABLE reading_collections ADD COLUMN prompt TEXT NOT NULL DEFAULT '';
+  `,
+];
 
 // FTS5 is attempted at init(); if the runtime's SQLite build lacks it we fall
 // back to LIKE search and flag it in module state (surfaced at /api/state).

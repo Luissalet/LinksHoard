@@ -7,6 +7,7 @@ import * as links from "./links.js";
 import * as highlights from "./highlights.js";
 import { enqueueFetch, waitForFetch } from "./fetcher.js";
 import { fileCollection } from "./collection-document.js";
+import { contextPack, contextPackInput } from "./context-pack.js";
 import { collections, getCollection, createCollection, editCollection, deleteCollection, changeCollection, collectionInput, collectionEntryInput } from "./reading-collections.js";
 import { findInReading, readingSearchInput } from "./reading-search.js";
 import { readingReferences, linkReadingReference, unlinkReadingReference, findFamilyReferences, referenceInput } from "./reading-references.js";
@@ -110,6 +111,8 @@ const tool = (name, description, schema, hints, run) => ({
   run,
 });
 const RO = { readOnlyHint: true, idempotentHint: true };
+/** A tool that puts a window on the desktop of the person says so: an agent working on its own, or the hub, can leave it out. */
+const OPENS_WINDOW = { opensWindow: true };
 const SOUND_SRC = {
   path: z.string().trim().max(1000).optional().describe("Absolute path of an audio or video file"),
   id: z.string().optional().describe("A saved link that has a downloaded audio or video"),
@@ -152,6 +155,10 @@ function agentView(row, { started = false, existing, detail = false } = {}) {
 
 
 export const TOOLS = [
+  tool("links_link_health",
+    "Check that Links answers tool calls. Reads nothing from the library.\nSinónimos: comprobar la conexión, sonda, salud del enlace",
+    z.object({}), RO, () => ({ ok: true, app: "links", status: "ready" })),
+
   tool("save_link",
     "Save a URL to the read-later library (idempotent; waits for the fetch).\nSave a URL to the read-later library. Idempotent on the normalized URL (strips tracking params and trailing slash): saving an already-saved page returns it unchanged with existing: true. Waits up to 10s for the background fetch so it can return the real title, site and excerpt; if the fetch is still pending or failed, that is reported instead of guessed.\nSinónimos: guarda esto, guardar enlace, para luego, guarda este artículo, marcador, guardar página",
     z.object({
@@ -221,7 +228,7 @@ export const TOOLS = [
     z.object({ request_id: z.string() }), RO, ({ request_id }) => familyReadingReceipt(request_id)),
 
   tool("reading_collections",
-    "Organize named collections of saved readings.\nList collections, open one by ID, create or edit its name, or add, remove and reorder its entries. Deleting the collection leaves the readings in the library.\nSinónimos: colecciones de lecturas, agrupar enlaces, crear colección, ordenar lecturas",
+    "Organize named collections of saved readings.\nList collections, open one by ID, create one (with links, the readings it starts with), edit its name or its prompt (what an assistant should do with them), or add, remove and reorder its entries. Deleting the collection leaves the readings in the library.\nSinónimos: colecciones de lecturas, agrupar enlaces, crear colección, ordenar lecturas",
     z.object({ id: z.string().optional(), create: collectionInput.optional(), edit: collectionInput.partial().optional(),
       entry: collectionEntryInput.optional(), remove: z.boolean().optional() }), {},
     ({ id, create, edit, entry, remove }) => {
@@ -232,6 +239,11 @@ export const TOOLS = [
       if (remove) return deleteCollection(id);
       return getCollection(id) || fail("No existe la colección.", { status: 404 });
     }),
+
+  tool("context_pack",
+    "Put several saved readings together as one text to start from.\nFrom a collection (its prompt opens the pack) or a list of link ids. Each reading brings its title, its address and what is worth carrying: highlights, cited passages and notes first, the paragraphs that talk about question, or its opening. budget_tokens (default 8000) is shared so a long reading never pushes the others out; items says what each one put in and whether it was cut. Literal text of the library.\nSinónimos: paquete de contexto, dame todo sobre esta colección, juntar lecturas para un chat, contexto para la IA",
+    contextPackInput, RO,
+    (input) => contextPack(input) || fail("No existe la colección.", { status: 404 })),
 
   tool("file_reading_collection",
     "File an ordered reading collection as a document.\nIncludes saved excerpts and exact family addresses. Reuses the document when the collection has the same contents.\nSinónimos: dossier de lecturas, enviar colección a documentos, archivar colección",
@@ -700,13 +712,13 @@ export const TOOLS = [
     () => sessions.list()),
 
   tool("site_login",
-    "Open a sign-in window so downloads can use the account — iniciar sesión con YouTube, X, Instagram…\nOpens a window of the user's default browser when it is a Chromium one (Brave, Chrome, Edge, Vivaldi…; else the first installed) on the computer where Links runs, on that site's login page, with a browser profile of Links' own. The user signs in there themselves; Links saves the session on its own and closes the window (or call with finish: true once they say they are done). Use it after a download failed with login, then media_retry. Never ask the user for their password and never type it.\nSinónimos: inicia sesión en youtube para descargar, conéctate a mi cuenta de instagram, loguéate en X, usar mi cuenta para descargar",
+    "Open a sign-in window so downloads can use the account — iniciar sesión con YouTube, X, Instagram…\nOPENS A WINDOW on the user's desktop (annotation opensWindow): call it only when they asked to sign in. Uses the user's default browser when it is a Chromium one (Brave, Chrome, Edge, Vivaldi…; else the first installed) on the computer where Links runs, on that site's login page, with a browser profile of Links' own. The user signs in there themselves; Links saves the session on its own and closes the window (or call with finish: true once they say they are done). Use it after a download failed with login, then media_retry. Never ask the user for their password and never type it.\nSinónimos: inicia sesión en youtube para descargar, conéctate a mi cuenta de instagram, loguéate en X, usar mi cuenta para descargar",
     z.object({
       site: z.string().trim().min(1).max(40).describe("Site id: youtube, x, instagram, threads, tiktok, facebook, reddit, twitch, vimeo, pinterest, soundcloud, bilibili, patreon"),
       finish: z.boolean().default(false).describe("The user says they finished: read the session now and close the window"),
       cancel: z.boolean().default(false).describe("Close the window without waiting"),
       browser: z.string().trim().max(40).optional().describe("Browser to use from now on (a name from site_sessions browsers, or auto = the system default); omit to keep the current one"),
-    }), { openWorldHint: true },
+    }), { openWorldHint: true, ...OPENS_WINDOW },
     async (a) => {
       if (a.browser) sessions.setBrowserChoice(a.browser);
       if (a.cancel) { await sessions.cancelLogin(); return sessions.list(); }

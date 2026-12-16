@@ -1,7 +1,11 @@
 import { z } from "zod";
 import { db, transaction, uid } from "./db.js";
 
-export const collectionInput = z.object({ name: z.string().trim().min(1), description: z.string().trim().optional() });
+export const collectionInput = z.object({
+  name: z.string().trim().min(1), description: z.string().trim().optional(),
+  prompt: z.string().trim().max(8000).optional().describe("What an assistant should do with these readings; it opens the context pack"),
+  links: z.array(z.string()).max(200).optional().describe("On create: ids of the readings it starts with, in order"),
+});
 export const collectionEntryInput = z.object({ id: z.string(), action: z.enum(["add", "remove", "up", "down"]) });
 
 function present(row) {
@@ -27,17 +31,18 @@ export function getCollection(id) {
 }
 
 export function createCollection(input) {
-  const { name, description = "" } = collectionInput.parse(input);
+  const { name, description = "", prompt = "", links = [] } = collectionInput.parse(input);
   const id = uid();
-  db().prepare("INSERT INTO reading_collections (id, name, description) VALUES (?, ?, ?)").run(id, name, description);
+  db().prepare("INSERT INTO reading_collections (id, name, description, prompt) VALUES (?, ?, ?, ?)").run(id, name, description, prompt);
+  for (const link of links) changeCollection(id, { id: link, action: "add" });
   return getCollection(id);
 }
 
 export function editCollection(id, input) {
   const row = get(id);
   if (!row) return null;
-  const { name = row.name, description = row.description } = collectionInput.partial().parse(input);
-  db().prepare("UPDATE reading_collections SET name = ?, description = ? WHERE id = ?").run(name, description, id);
+  const { name = row.name, description = row.description, prompt = row.prompt } = collectionInput.partial().parse(input);
+  db().prepare("UPDATE reading_collections SET name = ?, description = ?, prompt = ? WHERE id = ?").run(name, description, prompt, id);
   return getCollection(id);
 }
 

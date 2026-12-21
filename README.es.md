@@ -36,6 +36,10 @@ Un `hoard://app/tipo/id` en el texto del lector, en un subrayado o en las notas 
 
 `link_to_application` convierte una oferta guardada en una candidatura de la app de búsqueda de empleo, con el enlace como origen. Repetirlo reutiliza la misma candidatura y el origen abre el enlace guardado.
 
+### De cualquier app y a cualquier app
+
+El manifiesto declara lo que Links recibe (una dirección web: para guardar la página o para descargar su vídeo o solo su sonido) y lo que entrega (una página en Markdown, su dirección o leída en voz alta; un subrayado con su fuente; una colección de lecturas). Con eso el Hub calcula el camino entre Links y cualquier otra app, y enseña una página, los fotogramas de su vídeo o su lectura sin abrirla. Rutas: `GET /api/family/things`, `/api/family/things/preview` y `/api/family/material`.
+
 ### Relacionado en la familia
 - El lector termina con resultados de otras aplicaciones agrupados por origen. El botón junto al título lleva a la sección y muestra el recuento cuando llegan. El servidor consulta la memoria central con el título guardado, en la esfera personal y excluyendo Links. El panel muestra la espera y permite reintentar si la consulta falla.
 - Las direcciones de familia llevan directamente al lector, párrafo, segmento de transcripción o subrayado. La llegada conserva el estado de lectura y marca el título, párrafo o cita cuando procede. Desde el lector puedes copiar la dirección, publicar la lectura y sus subrayados en la memoria central o guardar el texto extraído como documento y abrirlo.

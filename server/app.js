@@ -28,6 +28,7 @@ import { getLink } from "./links.js";
 import { installOpen } from "./hoard-commons/fam-open.js";
 import { installProposals } from "./hoard-commons/fam-proposals.js";
 import { createReadingProposals } from "./reading-proposals.js";
+import { installFamilyMaterials } from "./family-materials.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -92,6 +93,8 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installRelated(app, { scope: RELATED_SCOPE, excludeApp: "links", timeoutS: 5 });
   // Family links: hoard://app/type/id in the reader, the highlights and the notes open the exact place in its app.
   installOpen(app);
+  // The saved pages, highlights and collections, looked at and taken out by the rest of the family.
+  installFamilyMaterials(app);
   const DIST = path.join(ROOT, "dist");
   if (serveStatic && fs.existsSync(DIST)) installSpa(app, DIST, { express });
   else app.all(/^\/api(\/.*)?$/, (req, res) => res.status(404).json({ error: "Ruta no encontrada.", code: "not_found" }));

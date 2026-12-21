@@ -42,6 +42,10 @@ A URL sent by another app keeps its original references in the reader, with a sh
 
 `link_to_application` turns a saved job offer into an application in the job-search app, with the link as its source. Repeating it reuses the same application, and the source opens the saved link.
 
+### To and from any app
+
+The manifest declares what Links takes (a web address: to save the page, or to download its video or only its sound) and what it gives (a page as Markdown, as its address or read aloud; a highlight with its source; a reading collection). The hub works out the route between Links and any other app from it, and shows a page, its video frames or its narration without opening Links. Routes: `GET /api/family/things`, `/api/family/things/preview` and `/api/family/material`.
+
 ### Related across the family
 - The reader ends with results from other apps, grouped by source. The shortcut next to the title jumps to the section and shows the count when results arrive. The server queries central memory with the saved title in the personal sphere and excludes Links. The section keeps looking while the memory is slow and offers a retry when it fails.
 - Family addresses open the reader, paragraph, transcript segment or highlight. Opening through the family keeps the reading state. The reader identifies the destination when it has a heading, paragraph or quote to focus.

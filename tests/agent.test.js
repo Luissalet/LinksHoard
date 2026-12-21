@@ -6,7 +6,8 @@ import path from "node:path";
 import { bootServer, waitFetched, serveText, FIXTURE_ARTICLE } from "./helpers.js";
 import { TOOLS } from "../server/agent-tools.js";
 
-const EXPECTED = ["links_link_health", "save_link", "import_links", "list_links", "search_links", "update_links_batch", "reading_from_reference", "family_delivery_get", "reading_collections", "context_pack", "file_reading_collection", "preview_link", "find_in_reading", "find_family_references", "reading_references", "reading_queue", "reading_point", "saved_link_searches", "search_highlights", "reading_passages", "reading_delivery_targets", "reading_deliveries", "file_reading", "publish_reading", "read_link", "read_link_paragraphs", "ask_link", "fold_link", "fold_read", "translate_link", "tag_link", "edit_link", "mark_link", "add_highlight", "import_video_transcript", "link_digest", "refetch_link", "delete_link", "watch_add", "watch_list_preview", "watch_list", "watch_items", "watch_check", "watch_dismiss", "watch_remove", "highlights_to_cards", "link_to_application", "resurface", "reading_plan", "list_tags", "media_download", "media_status", "media_cancel", "media_retry", "media_probe", "media_info", "media_subtitles", "media_audio_for_asr", "media_tools", "site_sessions", "site_login", "site_logout", "read_post", "media_delete", "link_video", "link_video_analyze", "link_video_search", "video_digest", "video_digest_read", "video_ask", "video_find", "video_frame", "video_digests", "audio_describe", "audio_match", "audio_find", "audio_timeline", "audio_measure", "map_site", "crawl_site", "crawl_status", "crawl_delete", "audio_realness", "audio_sheet", "audio_status", "listen_link", "listen_status", "listen_position", "listen_queue", "listen_delete"];
+const EXPECTED = ["links_link_health", "save_link", "import_links", "list_links", "search_links", "update_links_batch", "reading_from_reference", "family_delivery_get", "reading_collections", "context_pack", "file_reading_collection", "preview_link", "find_in_reading", "find_family_references", "reading_references", "reading_queue", "reading_point", "saved_link_searches", "search_highlights", "reading_passages", "reading_delivery_targets", "reading_deliveries", "file_reading", "publish_reading", "read_link", "read_link_paragraphs", "ask_link", "fold_link", "fold_read", "translate_link", "tag_link", "edit_link", "mark_link", "add_highlight", "import_video_transcript", "link_digest", "refetch_link", "delete_link", "watch_add", "watch_list_preview", "watch_list", "watch_items", "watch_check", "watch_dismiss", "watch_remove", "highlights_to_cards", "link_to_application", "resurface", "reading_plan", "list_tags", "media_download", "media_status", "media_cancel", "media_retry", "media_probe", "media_info", "media_subtitles", "media_audio_for_asr", "media_tools", "site_sessions", "site_login", "site_logout", "read_post", "media_delete", "link_video", "link_video_analyze", "link_video_search", "video_digest", "video_digest_read", "video_ask", "video_find", "video_frame", "video_digests", "audio_describe", "audio_match", "audio_find", "audio_timeline", "audio_measure", "map_site", "crawl_site", "crawl_status", "crawl_delete", "audio_realness", "audio_sheet", "audio_status", "listen_link", "listen_status", "listen_position", "listen_queue", "listen_delete",
+  "proposal_open", "proposal_add", "proposal_ready", "proposal_list", "proposal_get", "proposal_decide", "proposal_undo"];
 
 let s, fixture;
 before(async () => {
@@ -23,7 +24,8 @@ test("tool list is public and complete, with Spanish synonyms", async () => {
   assert.equal(r.status, 200);
   assert.deepEqual(r.body.tools.map((t) => t.name), EXPECTED);
   assert.ok(r.body.instructions.length > 100);
-  for (const t of r.body.tools) {
+  // the proposal tools are the family's, described once for every app
+  for (const t of r.body.tools.filter((tool) => !tool.name.startsWith("proposal_"))) {
     assert.match(t.description, /\nSinónimos: /, `${t.name} has a Sinónimos line`);
     assert.ok(t.description.split("\n", 1)[0].length <= 110, `${t.name} has a short catalog headline`);
     assert.equal(t.inputSchema.type, "object");
@@ -32,7 +34,7 @@ test("tool list is public and complete, with Spanish synonyms", async () => {
   assert.equal(r.body.tools.find((t) => t.name === "delete_link").annotations.destructiveHint, true);
   assert.match(r.body.instructions, /Favorite is a dedicated boolean state/);
   assert.match(r.body.tools.find((t) => t.name === "mark_link").description, /not a tag/);
-  assert.equal(TOOLS.length, EXPECTED.length);
+  assert.equal(TOOLS.length, EXPECTED.filter((name) => !name.startsWith("proposal_")).length);
 });
 
 test("agent/call requires the bearer token from the data dir", async () => {

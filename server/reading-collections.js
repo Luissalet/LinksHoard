@@ -6,7 +6,8 @@ export const collectionInput = z.object({
   prompt: z.string().trim().max(8000).optional().describe("What an assistant should do with these readings; it opens the context pack"),
   links: z.array(z.string()).max(200).optional().describe("On create: ids of the readings it starts with, in order"),
 });
-export const collectionEntryInput = z.object({ id: z.string(), action: z.enum(["add", "remove", "up", "down"]) });
+export const collectionEntryInput = z.object({ id: z.string(), action: z.enum(["add", "remove", "up", "down", "move"]),
+  after: z.string().nullable().optional().describe("With move: the reading it goes behind; null puts it first") });
 
 function present(row) {
   return { ...row, uri: `hoard://links/collection/${row.id}`, path: `#/colecciones/${encodeURIComponent(row.id)}` };
@@ -38,6 +39,30 @@ export function createCollection(input) {
   return getCollection(id);
 }
 
+/** A collection under an id already given: a proposed one that is kept, or one brought back. */
+export function restoreCollection(id, { name, description = "", prompt = "", entries = [] }) {
+  const data = collectionInput.parse({ name, description, prompt });
+  transaction(() => {
+    db().prepare("INSERT OR IGNORE INTO reading_collections (id, name, description, prompt) VALUES (?, ?, ?, ?)").run(id, data.name, data.description, data.prompt);
+    for (const entry of entries) changeCollection(id, { id: entry.id, action: "add" });
+  });
+  return getCollection(id);
+}
+
+/** Move an entry right behind another (null: to the front), in one step. */
+export function placeEntry(collectionId, linkId, after = null) {
+  transaction(() => {
+    const ids = db().prepare("SELECT link_id FROM reading_collection_entries WHERE collection_id = ? ORDER BY position").all(collectionId).map((row) => row.link_id);
+    if (!ids.includes(linkId)) return;
+    const rest = ids.filter((id) => id !== linkId);
+    const at = after === null || after === undefined ? 0 : rest.includes(String(after)) ? rest.indexOf(String(after)) + 1 : rest.length;
+    rest.splice(at, 0, linkId);
+    const update = db().prepare("UPDATE reading_collection_entries SET position = ? WHERE collection_id = ? AND link_id = ?");
+    rest.forEach((id, index) => update.run(index + 1, collectionId, id));
+  });
+  return getCollection(collectionId);
+}
+
 export function editCollection(id, input) {
   const row = get(id);
   if (!row) return null;
@@ -52,9 +77,10 @@ export function deleteCollection(id) {
 }
 
 export function changeCollection(collectionId, input) {
-  const { id, action } = collectionEntryInput.parse(input);
+  const { id, action, after = null } = collectionEntryInput.parse(input);
   const conn = db();
   if (!get(collectionId) || !conn.prepare("SELECT 1 FROM links WHERE id = ?").get(id)) return null;
+  if (action === "move") return placeEntry(collectionId, id, after);
   transaction(() => {
     if (action === "add") {
       conn.prepare(`INSERT OR IGNORE INTO reading_collection_entries (collection_id, link_id, position)

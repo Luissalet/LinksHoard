@@ -132,7 +132,12 @@ test("an archived or deleted pick leaves today's list", () => {
 });
 
 test("the tool, the REST route and the setting agree", async () => {
-  const ids = [50, 40, 30, 20].map((saved) => make({ saved, title: `Lectura ${saved}` }));
+  // the route asks with today's date, so these ages count from now and not from the fixed day of the other tests
+  const ids = [50, 40, 30, 20].map((saved) => {
+    const id = make({ title: `Lectura ${saved}` });
+    db().prepare("UPDATE links SET saved_at = ? WHERE id = ?").run(new Date(Date.now() - saved * DAY).toISOString(), id);
+    return id;
+  });
   const t = await s.agent("resurface", { count: 2 });
   assert.equal(t.status, 200, JSON.stringify(t.body));
   assert.equal(t.body.items.length, 2);

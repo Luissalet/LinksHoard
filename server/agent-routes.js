@@ -30,7 +30,7 @@ export const fitSpec = (name) => ({ keys: "items", paging: PAGING[name] ?? null 
 /** The bearer token of this data folder: <DATA_DIR>/mcp-token, created once and then kept. */
 export const loadToken = (dataDir) => readOrCreateToken(path.join(dataDir, "mcp-token"));
 
-export function installAgentRoutes(app, { token }) {
+export function installAgentRoutes(app, { token, proposals = null }) {
   const tools = TOOLS.map((tool) => ({ ...tool, fitItems: fitSpec(tool.name) }));
-  makeAgentRoutes({ app: "links", tools, z, token, capLimit: CAP_BYTES, uncappedTools: OWN_BUDGET, instructions: AGENT_INSTRUCTIONS, recordCall: family.recordCall }).install(app);
+  makeAgentRoutes({ app: "links", tools, z, token, capLimit: CAP_BYTES, uncappedTools: OWN_BUDGET, instructions: AGENT_INSTRUCTIONS, recordCall: family.recordCall, proposals }).install(app);
 }

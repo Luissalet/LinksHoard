@@ -26,6 +26,8 @@ import { createGuard, installSpa, installErrorHandlers } from "./hoard-commons/e
 import { installRelated, RELATED_PATH } from "./hoard-commons/fam-related.js";
 import { getLink } from "./links.js";
 import { installOpen } from "./hoard-commons/fam-open.js";
+import { installProposals } from "./hoard-commons/fam-proposals.js";
+import { createReadingProposals } from "./reading-proposals.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -73,7 +75,10 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installListenRoutes(app);
   installSentidosRoutes(app);
   installFoldRoutes(app);
-  installAgentRoutes(app, { token });
+  // Changes an agent proposes instead of making: kept apart until each one is kept or discarded.
+  const proposals = createReadingProposals(dataDir);
+  installProposals(app, proposals);
+  installAgentRoutes(app, { token, proposals });
   // Related across the family (the reader's panel): every saved link lives in the personal sphere, so the scope is
   // fixed here whatever the page sends, and Links itself is left out of the answer.
   app.get(RELATED_PATH, (req, res, next) => {

@@ -76,6 +76,15 @@ export function updateHighlight(id, patch) {
   return getHighlight(id);
 }
 
+/** Put a highlight back under the id it had (undo), or a proposed one under its own. */
+export function restoreHighlight(linkId, { id, text, note = "" }) {
+  if (!getLink(linkId)) throw Object.assign(new Error("El enlace no existe."), { status: 404 });
+  const data = highlightInput.parse({ text, note });
+  db().prepare("INSERT OR IGNORE INTO highlights (id, link_id, text, note, created_at) VALUES (?, ?, ?, ?, ?)").run(id, linkId, data.text, data.note, now());
+  family.emit("links.highlight.added", { highlight_id: id, link_id: linkId });
+  return getHighlight(id);
+}
+
 export function deleteHighlight(id) {
   return db().prepare("DELETE FROM highlights WHERE id = ?").run(id).changes > 0;
 }

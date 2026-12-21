@@ -9,6 +9,8 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { TOOLS, AGENT_INSTRUCTIONS, callTimeoutMs } from "./agent-tools.js";
 import { createBridge } from "./hoard-commons/express.js";
+import { proposalTools } from "./hoard-commons/fam-proposals.js";
+import { z } from "zod";
 
 const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const { version } = createRequire(import.meta.url)("../package.json");
@@ -18,7 +20,7 @@ const tokenFile = process.env.LINKS_TOKEN_FILE
 
 const bridge = createBridge({
   app: "links", service: "links-hoard", version, McpServer, StdioServerTransport,
-  tools: TOOLS, instructions: AGENT_INSTRUCTIONS, baseUrl: base, token: process.env.LINKS_TOKEN || "", tokenFile, callTimeoutMs,
+  tools: [...TOOLS, ...proposalTools(z)], instructions: AGENT_INSTRUCTIONS, baseUrl: base, token: process.env.LINKS_TOKEN || "", tokenFile, callTimeoutMs,
   messages: {
     title: "Links Hoard",
     offline: "Abre Links Hoard (npm start) para acceder a tus datos.",

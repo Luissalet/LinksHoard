@@ -92,9 +92,11 @@ The manifest declares what Links takes (a web address: to save the page, or to d
 Requires Node.js 22.13 or later with built-in `node:sqlite`. To run locally, use Node.js directly without Docker. The web interface is in Spanish. Install the Node dependencies and build the web interface before starting the server.
 
 ```sh
+git clone https://github.com/Luissalet/LinksHoard.git
+cd LinksHoard
 npm install
 npm run build
-npm start          # http://127.0.0.1:5181
+npm start   # http://127.0.0.1:5181
 ```
 
 The server binds to `127.0.0.1`. With `npm start`, if the preferred port is busy the server checks up to 100 subsequent ports, stopping at 65535. Set `PORT_STRICT=1` to use only the preferred port. `npm run open` starts the server and opens the browser on Windows. `npm run dev` runs the API with `node --watch` and Vite (default UI port `5173`). If you set `LINKS_PORT` when using either helper, choose a free port.

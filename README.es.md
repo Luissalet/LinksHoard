@@ -89,9 +89,11 @@ El manifiesto declara lo que Links recibe (una dirección web: para guardar la p
 Requiere Node.js 22.13 o posterior con `node:sqlite` integrado. El arranque local usa Node.js directamente, sin Docker. La interfaz web está en castellano. Instala las dependencias de Node y compila la interfaz web antes de arrancar el servidor.
 
 ```sh
+git clone https://github.com/Luissalet/LinksHoard.git
+cd LinksHoard
 npm install
 npm run build
-npm start          # http://127.0.0.1:5181
+npm start   # http://127.0.0.1:5181
 ```
 
 El servidor escucha en `127.0.0.1`. Con `npm start`, si el puerto preferido está ocupado, el servidor prueba hasta los 100 puertos siguientes, sin pasar de 65535. Usa `PORT_STRICT=1` para usar solo el puerto preferido. `npm run open` arranca el servidor y abre el navegador en Windows. `npm run dev` ejecuta la API con `node --watch` y Vite (puerto `5173` por defecto para la interfaz). Si defines `LINKS_PORT` al usar cualquiera de los dos scripts, elige un puerto libre.

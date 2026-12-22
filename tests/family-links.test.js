@@ -59,7 +59,6 @@ test("the reader enhances its text, its highlights and its notes", () => {
   assert.match(box, /"uri-links\.js"/);
   assert.match(box, /enhance\(ref\.current/);
   assert.match(reader, /<FamilyLinks key=\{`links:/);
-  const margin = fs.readFileSync(new URL("../client/src/components/Margen.jsx", import.meta.url), "utf8");
-  assert.match(margin, /<FamilyLinks as="blockquote" key=\{`hl:/);
+  assert.match(reader, /<FamilyLinks as="ul" key=\{`hl:/);
   assert.match(reader, /data-testid="notes-links"/);
 });

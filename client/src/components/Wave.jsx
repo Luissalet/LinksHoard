@@ -34,14 +34,17 @@ const bars = (peaks, width, height) => {
  * bands: [{ at, to }] stretches to point out; marks: [seconds] single moments.
  */
 export default function Wave({ src, seconds = 0, at = 0, height = 28, onSeek, onSelect, picked = null, bands = [], marks = [], label }) {
-  const wave = useWave(src);
   const box = useRef(null), drag = useRef(null);
+  const [seen, setSeen] = useState(() => kept.has(src));      // a long list only asks for the waves that come into view
+  const wave = useWave(seen ? src : "");
   const [width, setWidth] = useState(0);
   const [over, setOver] = useState(null);
   useEffect(() => {
     const o = new ResizeObserver(([e]) => setWidth(Math.round(e.contentRect.width)));
     o.observe(box.current);
-    return () => o.disconnect();
+    const eye = new IntersectionObserver((all) => { if (all.some((e) => e.isIntersecting)) { setSeen(true); eye.disconnect(); } }, { rootMargin: "200px" });
+    eye.observe(box.current);
+    return () => { o.disconnect(); eye.disconnect(); };
   }, []);
   const total = seconds || wave?.seconds || 0;
   const path = useMemo(() => (wave?.peaks && width ? bars(wave.peaks, width, height) : width ? `M0 ${height / 2}h${width}` : ""), [wave, width, height]);

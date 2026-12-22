@@ -30,7 +30,7 @@ function shell({ link, selected, onOpen, onSelect, onCheck, checked }) {
 }
 
 const state = (link) => (link.fetch_status === "pending" ? <span className="h-carga">{L("Leyendo la página", "Reading the page")}</span> : link.fetch_status === "failed" ? <span className="mal">{L("No se ha podido leer", "Could not be read")}</span> : null);
-const facts = (link) => [link.site, KIND[link.kind] && L(...KIND[link.kind]), readingTime(link.word_count)].filter(Boolean).join(", ");
+const facts = (link) => [KIND[link.kind] && L(...KIND[link.kind]), readingTime(link.word_count), link.site].filter(Boolean).join(", ");
 
 /** What the page looks like on the shelf: its first lines on a sheet as long as its text, or a frame of the video. */
 function Cara({ link }) {

@@ -27,10 +27,10 @@ hoard-proposal{display:block}hoard-proposal:defined:not([data-empty]){padding:14
 .hoy h2,.dias h2{font-size:var(--hoard-f1);font-weight:600;line-height:24px;color:var(--hoard-tinta-2)}
 .paginas{padding:20px 0 0}
 
-/* La balda: cada página es una hoja tan larga como su texto, apoyada abajo */
+/* La balda: cada página es una hoja tan larga como su texto, apoyada abajo. Cada fila mide lo que su hoja más alta */
 .balda{display:grid;grid-template-columns:repeat(auto-fill,minmax(164px,1fr));gap:26px 24px;padding-top:24px}
-.pieza{display:flex;flex-direction:column;min-width:0;cursor:pointer;outline-offset:3px}
-.pieza-v{position:relative;height:206px;display:flex;align-items:flex-end;border-bottom:1px solid var(--hoard-linea);padding:0 10px}
+.pieza{display:grid;grid-row:span 2;grid-template:subgrid/minmax(0,1fr);row-gap:0;min-width:0;cursor:pointer;outline-offset:3px}
+.pieza-v{position:relative;padding-top:8px!important;display:flex;align-items:flex-end;border-bottom:1px solid var(--hoard-linea);padding:0 10px}
 .pieza-v::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:6px;background:linear-gradient(rgba(0,0,0,.22),transparent)}
 .pieza-v>.h-cas{position:absolute;left:18px;top:auto;bottom:10px;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
 .hoja{position:relative;width:100%;overflow:hidden;border-radius:2px 2px 0 0;background:var(--hoard-papel);color:var(--hoard-papel-tinta);box-shadow:0 -1px 3px rgba(0,0,0,.28)}
@@ -172,7 +172,7 @@ code{font:400 12px/18px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
 @media (max-width:760px){
   .h-app>.nav-m{grid-template-columns:repeat(4,1fr)}
   .bib{height:auto!important}.bib h1{flex:1}.bib .guardar,.bib .guardar.abierto{order:3;width:100%}.bib .busca{order:4;flex:1;width:auto}.bib .sitio{order:5;width:40%}.bib>.crece{display:none}.guardar .etiquetas-c{width:110px}
-  .estante{padding:0 14px 72px}.balda{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}.pieza-v{height:178px;padding:0 4px}.pieza-n{padding:10px 4px 0}.hoja.larga{height:164px}.hoja.larga p{height:164px}.hoja.media{height:146px}
+  .estante{padding:0 14px 72px}.balda{grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 14px}.pieza-v{padding:0 4px}.pieza-n{padding:10px 4px 0}.hoja.larga{height:164px}.hoja.larga p{height:164px}.hoja.media{height:146px}
   .pieza .gestos{position:static;display:flex;margin:2px 0 0 -8px;padding:0}
   .renglon .etiquetas,.renglon .minutos,.renglon .gestos>:not(:last-child){display:none}
   .pliego{padding:0}.papel{padding:22px 18px 28px;border-radius:0;box-shadow:none;min-height:0}.papel h1{font-size:22px;line-height:28px}.margen{padding:16px 16px 0}

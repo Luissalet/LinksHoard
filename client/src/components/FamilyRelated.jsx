@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from "react";
-import { api } from "../api.js";
 
 // «Relacionado en la familia»: the shared <hoard-related> element, served by this app's server
 // (/api/family/related.js). Links' server builds the query from the saved item.
@@ -11,7 +10,7 @@ export function loadRelatedElement() {
   return loading;
 }
 
-export default function FamilyRelated({ linkId, title, onCount, notify }) {
+export default function FamilyRelated({ linkId, title, onCount }) {
   const panel = useRef(null);
   const [slow, setSlow] = useState(false);
   const en = document.documentElement.lang.startsWith("en");
@@ -25,26 +24,13 @@ export default function FamilyRelated({ linkId, title, onCount, notify }) {
       if (event.detail.state === "loading") timer = setTimeout(() => setSlow(true), 1500);
       onCount(element.shadowRoot?.querySelectorAll("a[data-uri]").length || 0);
     }
-    async function open(event) {
-      event.preventDefault();
-      const { item } = event.detail;
-      try {
-        const answer = await api.openFamily(item.uri, item.locator);
-        if (!answer.ok) throw new Error();
-        if (!answer.opened && answer.url) window.location.assign(answer.url);
-      } catch {
-        notify({ kind: "error", text: en ? "Could not open the related item." : "No se ha podido abrir el elemento relacionado." });
-      }
-    }
     element.addEventListener("hoard-related-state", update);
-    element.addEventListener("hoard-related-open", open);
     loadRelatedElement();
     return () => {
       clearTimeout(timer);
       element.removeEventListener("hoard-related-state", update);
-      element.removeEventListener("hoard-related-open", open);
     };
-  }, [en, notify, onCount]);
+  }, [onCount]);
 
   return (
     <section id="reader-related" tabIndex={-1} className="family-related">

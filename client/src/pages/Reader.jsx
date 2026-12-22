@@ -506,7 +506,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
             {panel === "pasajes" && <><ReadingPassages items={passages} failed={passagesFailed} busy={passageBusy} onRetry={getPassages} onOpen={openPassage} onRemove={(id) => changePassages(() => api.links.removePassage(linkId, id))} />
               <ReadingDeliveries linkId={linkId} passages={passages || []} /></>}
             {panel === "relacionado" && <>{link.family_origins?.length > 0 && <FamilyReadingOrigins items={link.family_origins} notify={notify} />}<LinkedReadingReferences linkId={linkId} notify={notify} /></>}
-            {link.fetch_status !== "pending" && <div hidden={panel !== "relacionado"}><FamilyRelated key={linkId} linkId={linkId} title={title} onCount={setRelatedCount} notify={notify} /></div>}
+            {link.fetch_status !== "pending" && <div hidden={panel !== "relacionado"}><FamilyRelated key={linkId} linkId={linkId} title={title} onCount={setRelatedCount} /></div>}
             {panel === "cambios" && <Cambios linkId={linkId} changes={{ ...changes, compare }} onWatch={watchPage} onText={async () => { await load(); refreshApp(); }} notify={notify} />}
           </div>
         </aside>

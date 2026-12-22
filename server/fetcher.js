@@ -93,6 +93,9 @@ function filenameTitle(url) {
   }
 }
 
+/** What a page says now, read the way a saved link is. */
+export const readPage = (url) => fetchOne(url);
+
 async function runOne(linkId, url) {
   try {
     const result = await fetchOne(url);

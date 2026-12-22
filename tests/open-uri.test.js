@@ -79,7 +79,8 @@ test("the interface knows the routes and parameters the patterns use", () => {
   for (const param of ['"paragraph"', '"highlight"', '"segment"']) assert.ok(app.includes(`readerQuery.get(${param})`), param);
   const reader = fs.readFileSync(path.join(ROOT, "client", "src", "pages", "Reader.jsx"), "utf8");
   assert.ok(reader.includes("(version && version !== link.article_source.version)"));
-  assert.ok(reader.includes("id={`highlight-${h.id}`}"));
+  const margin = fs.readFileSync(path.join(ROOT, "client", "src", "components", "Margen.jsx"), "utf8");
+  assert.ok(margin.includes("id={`highlight-${h.id}`}"));
   const video = fs.readFileSync(path.join(ROOT, "client", "src", "components", "VideoInsight.jsx"), "utf8");
   assert.ok(video.includes("data-segment={s.index}"));
 });

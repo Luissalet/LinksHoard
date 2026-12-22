@@ -22,6 +22,7 @@ import { passageInput, readingPassages, addReadingPassage, removeReadingPassage 
 import { fileReading } from "./reading-document.js";
 import { importTranscript } from "./transcript.js";
 import * as watches from "./watches.js";
+import { pageChanges, pageChangesInput, pageUpdate, pageUpdateInput } from "./page-versions.js";
 import * as media from "./media.js";
 import * as sessions from "./site-login.js";
 import { readPost } from "./post-reader.js";
@@ -544,6 +545,14 @@ export const TOOLS = [
       if (a.watch_id) return await watches.checkWatch(a.watch_id);
       return { results: await watches.checkDue() };
     }),
+
+  tool("page_changes",
+    "What a saved page says now against the saved copy, and what hangs from it.\nWith id: the paragraphs that changed (word by word), the highlights that are no longer in the page and the things other apps made with it (documents, decks, audios…), each with whether it is outdated. look true reads the page again first. Without id: every saved page that changed. Then page_update.\nSinónimos: qué ha cambiado, versión nueva, sigue diciendo lo mismo, está al día, diferencias, qué depende de esta página",
+    pageChangesInput, { readOnlyHint: false, idempotentHint: true, openWorldHint: true, timeoutMs: 90000 }, pageChanges),
+
+  tool("page_update",
+    "Bring the saved copy of a page up to date, keep the one that was read, or go back to a past version.\nupdate replaces the text and keeps the old one as a past version; with redo true it also makes again what other apps made with it, except what somebody edited afterwards. keep stops showing this change. restore goes back. Say which highlights would be lost (page_changes) before updating.\nSinónimos: ponla al día, actualiza la página guardada, quédate con la mía, vuelve a la versión anterior, rehaz lo que salió de ella",
+    pageUpdateInput, { idempotentHint: false, timeoutMs: 120000 }, pageUpdate),
 
   tool("watch_dismiss",
     "Mark a watch item as seen (or unseen with dismissed=false) so it leaves the unread list.\nSinónimos: visto, descartar novedad, marcar como leído, ya lo vi",

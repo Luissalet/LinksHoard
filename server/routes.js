@@ -19,6 +19,7 @@ import { renderSharePage } from "./share.js";
 import { manifest, serviceWorker } from "./manifest.js";
 import { dataDir } from "./db.js";
 import * as watches from "./watches.js";
+import { changedCount } from "./page-versions.js";
 import * as family from "./hoard-link.js";
 import { highlightsToCards } from "./cards.js";
 import { videoSummary } from "./videoinsight.js";
@@ -54,6 +55,7 @@ export function installRoutes(app, { version, dataDirConfigured }) {
       sites: links.listSites(),
       ftsEnabled: links.listLinks({ limit: 1 }).ftsEnabled,
       watches: watches.stats(),
+      changed: changedCount(),
       dataDir: dataDir(),
       version,
     });

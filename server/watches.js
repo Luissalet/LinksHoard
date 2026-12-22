@@ -17,6 +17,7 @@ import { fetchForWatch } from "./net-policy.js";
 import { parseFeed, discoverFeeds, githubFeed, checkPage, checkFeed, htmlToText } from "./hoard-commons/web.js";
 import * as family from "./hoard-link.js";
 import { walkList } from "./list-watch.js";
+import { watchedPageChanged } from "./page-versions.js";
 
 const KINDS = ["feed", "github", "page", "list"];
 export const MAX_LIST_PAGES = 10;
@@ -300,6 +301,8 @@ export async function checkWatch(id, { baseline = false, prefetched = null } = {
   } catch (error) {
     return fail(error.message || String(error));
   }
+  // the saved copy of a watched page is compared apart, with the extractor that made it, and waits for the person
+  if (!outcome && watch.kind === "page" && newItems.length) await watchedPageChanged(watch.source_url || watch.url);
   return outcome || { watch: getWatch(id), ok: true, new_items: newItems, baseline };
 }
 

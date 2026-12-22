@@ -399,6 +399,20 @@ const MIGRATIONS = [
   `
   ALTER TABLE reading_collections ADD COLUMN prompt TEXT NOT NULL DEFAULT '';
   `,
+  // what a page says now while the saved copy stays (waiting, declined), and the copies it had before (past): page-versions.js
+  `
+  CREATE TABLE link_versions (
+    id TEXT PRIMARY KEY,
+    link_id TEXT NOT NULL REFERENCES links(id) ON DELETE CASCADE,
+    at TEXT NOT NULL,
+    title TEXT NOT NULL DEFAULT '',
+    text TEXT NOT NULL,
+    hash TEXT NOT NULL,
+    role TEXT NOT NULL
+  );
+  CREATE INDEX idx_link_versions ON link_versions(link_id, role);
+  ALTER TABLE links ADD COLUMN looked_at TEXT NULL;
+  `,
 ];
 
 // FTS5 is attempted at init(); if the runtime's SQLite build lacks it we fall

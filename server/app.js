@@ -29,6 +29,7 @@ import { installOpen } from "./hoard-commons/fam-open.js";
 import { installProposals } from "./hoard-commons/fam-proposals.js";
 import { createReadingProposals } from "./reading-proposals.js";
 import { installFamilyMaterials } from "./family-materials.js";
+import { installPageVersions } from "./page-versions.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -95,6 +96,7 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installOpen(app);
   // The saved pages, highlights and collections, looked at and taken out by the rest of the family.
   installFamilyMaterials(app);
+  installPageVersions(app);
   const DIST = path.join(ROOT, "dist");
   if (serveStatic && fs.existsSync(DIST)) installSpa(app, DIST, { express });
   else app.all(/^\/api(\/.*)?$/, (req, res) => res.status(404).json({ error: "Ruta no encontrada.", code: "not_found" }));

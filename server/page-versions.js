@@ -45,7 +45,9 @@ function runs(a, b, max = 4_000_000) {
   return out;
 }
 
-const likeness = (a, b) => { const x = new Set(words(a).filter((w) => w.trim())), y = new Set(words(b).filter((w) => w.trim())); let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.max(1, Math.max(x.size, y.size)); };
+const LOOK_AHEAD = 40;       // an edited paragraph is looked for near its place: a long page rewritten whole does not stop the app
+const bag = (text) => new Set(words(text).filter((w) => w.trim()));
+const likeness = (x, y) => { let n = 0; for (const w of x) if (y.has(w)) n++; return n / Math.max(1, Math.max(x.size, y.size)); };
 
 /** Paragraph by paragraph: { kind: same|add|del|edit, text, parts? }. An edited paragraph says which words left and which came. */
 export function compareTexts(before, after) {
@@ -55,15 +57,18 @@ export function compareTexts(before, after) {
     const [kind, items] = all[i];
     const next = all[i + 1];
     if (kind === "del" && next?.[0] === "add") {
-      const added = [...next[1]];
+      const added = next[1].map((text) => ({ text, bag: null }));
+      let from = 0;
       for (const text of items) {
-        const at = added.findIndex((other) => likeness(text, other) > 0.45);
+        const mine = bag(text);
+        const at = added.slice(from, from + LOOK_AHEAD).findIndex((other) => likeness(mine, other.bag ??= bag(other.text)) > 0.45);
         if (at < 0) { out.push({ kind: "del", text }); continue; }
-        for (const skipped of added.splice(0, at)) out.push({ kind: "add", text: skipped });
-        const other = added.shift();
+        for (const skipped of added.slice(from, from + at)) out.push({ kind: "add", text: skipped.text });
+        const other = added[from + at].text;
+        from += at + 1;
         out.push({ kind: "edit", text: other, parts: runs(words(text), words(other)).map(([k, w]) => [k, w.join("")]) });
       }
-      for (const text of added) out.push({ kind: "add", text });
+      for (const { text } of added.slice(from)) out.push({ kind: "add", text });
       i++;
     } else for (const text of items) out.push({ kind, text });
   }

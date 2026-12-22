@@ -43,6 +43,16 @@ test("two texts are compared paragraph by paragraph and word by word", () => {
   assert.deepEqual(compareTexts("a\nb", "a\nb").map((p) => p.kind), ["same", "same"]);
 });
 
+test("a very long page rewritten whole is compared without stopping the app", () => {
+  const page = (word) => Array.from({ length: 2000 }, (_, i) => Array.from({ length: 30 }, (_, k) => `${word}${i * 30 + k}`).join(" ")).join("\n");
+  const before = page("a"), at = performance.now();
+  const out = compareTexts(before, page("b"));
+  assert.ok(performance.now() - at < 3000);
+  assert.deepEqual([out.filter((p) => p.kind === "del").length, out.filter((p) => p.kind === "add").length], [2000, 2000]);
+  const edited = compareTexts(before, before.replaceAll(/^a(\d+)/gm, "z$1"));
+  assert.deepEqual([...new Set(edited.map((p) => p.kind))], ["edit"]);
+});
+
 test("the saved copy waits, says what it would lose, is brought up to date and can go back", async () => {
   await app.call("POST", `/api/links/${link.id}/highlights`, { text: "Los menores de dieciséis años" });
   await app.call("POST", `/api/links/${link.id}/highlights`, { text: "siete días de antelación" });

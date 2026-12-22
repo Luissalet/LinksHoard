@@ -70,8 +70,11 @@ The manifest declares what Links takes (a web address: to save the page, or to d
 - Read a social post as text from the app or with `read_post`. The app tries its own browser profile first. If that fails, it tries gallery-dl with the saved session only for X, Instagram, Threads and TikTok. If the post is still unavailable, it tries Camoufox when installed, using a persistent profile per site under the sessions folder and loading any saved session cookies.
 - Automatic yt-dlp updates are enabled by default. The app attempts an update when a download uses an old build or fails in a way that suggests an outdated version. This can be disabled in Settings.
 - Finished downloads can be saved as links tagged `descarga`.
+- Each download shows what it brought: a frame of the video, the picture, or the wave of the sound.
 
 ### Video
+- **Videos page**: every video of the library as a film strip, its pictures laid along its time with the chapters under them. A press opens the video at that moment.
+- **Watch and read**: a saved video opens with the player, its strip, the summary and what is said as text to read, chapter by chapter. The sentence that sounds is lit, any sentence plays from there, and the words can be searched.
 - **Insight** produces a searchable transcript with timestamps (Funes through Hoard Link, or local faster-whisper) and scene-change key frames (up to 24 by default). Analyse a download, attach a video file to a saved link or give the path to a local video.
 - **Digest** stores a video dossier in layers for reading, questions and search. It can download and transcribe the video, read on-screen text with OCR, and write chapters and a summary with the Hub model. The available layers depend on the configured services. An optional export folder receives a copy. See [docs/VIDEO_DIGEST.md](docs/VIDEO_DIGEST.md).
 - In a finished or partial digest, open **GitHub** to inspect repository references from the original post and saved OCR. Open a photo or frame next to the exact quote. Repeated addresses share one entry. Clipped references remain unlinked. Reading this layer never contacts GitHub.
@@ -82,6 +85,7 @@ The manifest declares what Links takes (a web address: to save the page, or to d
 - Player bar with play/pause, skip, speed and resume position; an ordered "listen later" queue; voice chosen by the link's language or on the Listen page. See [docs/ESCUCHAR.md](docs/ESCUCHAR.md).
 
 ### Sentidos
+- The page shows the wave of the sound: listen to it, drag to pick a stretch, and read what sounds in each part and how loud it is, placed along the time.
 - An optional local listening engine (CLAP and AudioSet models on CPU) that describes, finds and matches sounds, measures audio, estimates whether it sounds recorded or synthetic, and draws timelines and contact sheets. When prepared, it can add a soundtrack layer to video digests. Set it up from the Sentidos page or with the `setup` action of `audio_status`. See [docs/SENTIDOS.md](docs/SENTIDOS.md).
 
 ### Faustus copilot and App Dock

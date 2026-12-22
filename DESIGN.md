@@ -18,3 +18,10 @@ Las superficies, la letra, los botones, los campos y las tablas son los de la fa
 - Lo que se puede deshacer se hace y ofrece **Deshacer**; solo pregunta antes lo que no tiene vuelta.
 - Todo texto pasa por `L("español", "inglés")`.
 - Se comprueba en oscuro y claro, a 1440 × 900 y a 390 × 844.
+
+## Sounds and videos
+
+- **`Wave`** (`client/src/components/Wave.jsx`): the outline of a sound, from `GET …/wave` (`{ seconds, peaks }`, made once by `server/media-view.js`). What has been heard is in full ink. A press goes there; with `onSelect`, a drag picks a stretch.
+- **`Film`** (`client/src/components/Film.jsx`): a video seen whole. Each picture is as wide as the time it lasts, chapters are cut across it and named below, and the needle shows where it is.
+- **`VideoReading`**: the player, the strip, the summary and the words under chapter headings, on the same sheet as an article. The amount of text an assistant gets, the layers and the contact sheet are folded at the end.
+- Sound results go along the time: a row per stretch with its second, what it is and how loud, and single hits as lines over the wave.

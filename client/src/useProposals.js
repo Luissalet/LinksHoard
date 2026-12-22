@@ -1,7 +1,11 @@
 // What an agent proposes for the thing on screen, shown where it would go (/api/family/proposals.js marks every data-proposal-path).
 import { useEffect, useState } from "react";
 
+import { L } from "./lang.js";
+
 const SOURCE = "/api/family/proposals.js";
+/** How this app's own values read: a tag is on the page or it is not. */
+const describe = (value, change) => (/^tags\//.test(change?.path || "") ? (value === true ? L("puesta", "on the page") : L("sin poner", "not there")) : null);
 const NONE = [];
 const same = (a, b) => a.length === b.length && a.every((x, i) => x.id === b[i].id && x.text === b[i].text);
 
@@ -14,6 +18,7 @@ export function useProposals(uri, root, reload, ready = true) {
     import(/* @vite-ignore */ SOURCE).then(() => {
       const api = window.hoardProposals;
       if (!live || !api || !root.current) return;
+      api.describe = describe;
       marks = api.watch(root.current, { uri });
       const store = api.store(uri);
       const read = () => {

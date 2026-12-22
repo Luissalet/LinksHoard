@@ -74,6 +74,7 @@ export const api = {
     redo: (id, uri) => request("POST", `/api/links/${id}/redo`, { uri }),
     refetch: (id) => request("POST", `/api/links/${id}/refetch`),
     video: (id) => request("GET", `/api/links/${id}/video`),
+    videoPage: (id) => request("GET", `/api/links/${id}/video/page`),
     analyzeVideo: (id, data = {}) => request("POST", `/api/links/${id}/video/analyze`, data),
     uploadVideo: async (id, file) => {
       const response = await fetch(`/api/links/${id}/video/file?name=${encodeURIComponent(file.name)}`, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: file });
@@ -117,6 +118,7 @@ export const api = {
     queueRemove: (id) => request("DELETE", `/api/listen/queue/${id}`),
     queueClear: () => request("DELETE", "/api/listen/queue"),
   },
+  videos: () => request("GET", "/api/videos"),
   videoSearch: (q) => request("GET", `/api/video/search${qs({ q })}`),
   videoDigest: {
     start: (data) => request("POST", "/api/video-digests", data),
@@ -169,6 +171,8 @@ export const api = {
     settings: () => request("GET", "/api/media/settings"),
     saveSettings: (data) => request("PUT", "/api/media/settings", data),
     fileUrl: (id, i = 0) => `/api/media/${id}/file?i=${i}`,
+    waveUrl: (id, i = 0) => `/api/media/${id}/wave?i=${i}`,
+    stillUrl: (id, i = 0) => `/api/media/${id}/still?i=${i}`,
   },
   sessions: {
     list: () => request("GET", "/api/sessions"),

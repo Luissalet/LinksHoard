@@ -77,7 +77,7 @@ export function listSources({ limit = 60 } = {}) {
     for (const f of d?.files || []) {
       if (!fileOk(f.path) || !isSoundFile(f.path) || seen.has(f.path)) continue;
       seen.add(f.path);
-      out.push({ path: f.path, name: path.basename(f.path), title: d.title || path.basename(f.path), link_id: d.link_id || undefined, size: f.size || undefined,
+      out.push({ path: f.path, name: path.basename(f.path), title: d.title || path.basename(f.path), link_id: d.link_id || undefined, size: f.size || undefined, url: `/api/media/${d.id}/file?i=${d.files.indexOf(f)}`,
         kind: AUDIO_EXT.has(path.extname(f.path).toLowerCase()) ? "audio" : "video", duration: d.duration || undefined });
     }
     if (out.length >= max) break;

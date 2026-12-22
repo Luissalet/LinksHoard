@@ -5,8 +5,9 @@ import { L } from "../lang.js";
 import { ConfirmDialog, Empty, Menu, Page, Section, useAction } from "../components/ui.jsx";
 import { Ic } from "../components/icons.jsx";
 import { asThing } from "../gestures.js";
-import { useListen } from "../listen.jsx";
+import { clock, useListen } from "../listen.jsx";
 import { formatBytes } from "../format.js";
+import Wave from "../components/Wave.jsx";
 
 const VOICES = ["es_ES-davefx-medium", "es_ES-sharvard-medium", "en_US-lessac-medium", "en_US-amy-medium", "en_GB-alba-medium"];
 
@@ -20,12 +21,13 @@ function Audio({ item, order, player, busy, onRetry, children }) {
     <li className="h-linea audio-l" data-testid="listen-row" data-id={item.link_id} {...asThing("link", item.link_id, item.title || item.url, "audio")} tabIndex={0}>
       {order && <span className="t3 num orden">{order}</span>}
       <button type="button" className={`h-btn h-btn-i ${playing ? "h-btn-1" : ""}`} disabled={busy || active} aria-label={playing ? L("Pausar", "Pause") : failed ? L("Reintentar", "Retry") : L(`Escuchar ${item.title}`, `Listen to ${item.title}`)} onClick={() => (failed ? onRetry(item) : here && ready ? player.toggle() : player.play(item.link_id))}><Ic n={playing ? "pausa" : failed ? "historial" : "play"} /></button>
-      <div className="crece">
-        <a className="corta block medio" href={`#/link/${item.link_id}?from=%23%2Fescuchar`}>{item.title || item.url}</a>
+      <div className="nombre-a">
+        <a className="corta block medio" href={`#/link/${item.link_id}?from=%23%2Fescuchar`} title={item.title}>{item.title || item.url}</a>
         {failed ? <span className="mal f1 block">{item.error || L("No se ha podido generar", "Could not make it")}</span>
-          : <span className="t3 f1 block corta">{[item.site, active ? `${L("Generando", "Making it")} ${Math.round((item.progress || 0) * 100)} %` : item.finished ? L("escuchado", "heard") : seconds > 1 && item.position ? L(`${item.position} de ${item.duration}`, `${item.position} of ${item.duration}`) : item.duration].filter(Boolean).join(", ")}</span>}
+          : <span className="t3 f1 block corta">{[item.site, active ? `${L("Generando", "Making it")} ${Math.round((item.progress || 0) * 100)} %` : item.finished ? L("escuchado", "heard") : seconds > 1 ? L(`${clock(seconds)} de ${item.duration}`, `${clock(seconds)} of ${item.duration}`) : item.duration].filter(Boolean).join(", ")}</span>}
       </div>
-      {(active || heard > 0) && <span className={`h-prog ${active ? "" : "h-neutro"}`} style={{ "--v": active ? item.progress || 0 : heard }} />}
+      {ready ? <Wave src={`/api/links/${item.link_id}/listen/wave`} seconds={total} at={heard * total} height={36} label={L(`Posición en ${item.title}`, `Position in ${item.title}`)} onSeek={(s) => { if (here) player.seek(s); else player.play(item.link_id).then(() => setTimeout(() => player.seek(s), 400)); }} />
+        : active ? <span className="h-prog" style={{ "--v": item.progress || 0 }} /> : <span className="crece" />}
       {children}
     </li>
   );

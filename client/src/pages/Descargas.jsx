@@ -8,8 +8,26 @@ import { asThing } from "../gestures.js";
 import { formatBytes, formatDate, formatDuration } from "../format.js";
 import { useCopilotRefresh } from "../useCopilotRefresh.js";
 import { LoginButton } from "../components/SiteLogin.jsx";
+import Wave from "../components/Wave.jsx";
 
 const ACTIVE = ["queued", "downloading", "processing"];
+/** What to call something that has no title yet: the file its address names, or the site. */
+function nameOf(item) {
+  if (item.title) return item.title;
+  try { const u = new URL(item.url), last = decodeURIComponent(u.pathname.split("/").filter(Boolean).pop() || ""); return last || u.hostname; } catch { return item.url; }
+}
+const siteOf = (item) => { if (item.platform && !/yt-dlp/.test(item.platform)) return item.platform; try { return new URL(item.url).hostname.replace(/^www\./, ""); } catch { return ""; } };
+
+/** What was brought, seen: the frame of a video, the picture, or the wave of a sound. A press plays it. */
+function Look({ item, open, onOpen }) {
+  const [broken, setBroken] = useState(false);
+  const file = item.files[0], kind = file?.kind || item.kind || "";
+  const inside = kind === "audio" ? <Wave src={api.media.waveUrl(item.id)} height={46} /> : !broken && ["video", "image"].includes(kind) ? <img src={api.media.stillUrl(item.id)} alt="" loading="lazy" onError={() => setBroken(true)} /> : <Ic n={kind || "bajar"} />;
+  if (item.status !== "done" || !file) return <span className={`mini ${item.status === "done" ? "" : "vacia"}`}><Ic n={{ audio: "audio", image: "image" }[item.format] || "bajar"} /></span>;
+  const label = open ? L("Ocultar", "Hide") : kind === "image" ? L("Ver", "View") : L("Reproducir", "Play");
+  return <button type="button" className={`mini ${kind}`} aria-expanded={open} title={label} aria-label={`${label}: ${nameOf(item)}`} onClick={onOpen}>{inside}{kind !== "image" && <span className="toca"><Ic n={open ? "arriba" : "play"} /></span>}{item.duration && kind !== "image" ? <span className="dura num">{formatDuration(item.duration)}</span> : null}</button>;
+}
+
 const HOW = { env: ["variable de entorno", "environment variable"], path: ["PATH", "PATH"], sibling: ["carpeta de Writer", "Writer's folder"], "python-module": ["módulo de Python", "Python module"], imageio: ["imageio-ffmpeg", "imageio-ffmpeg"] };
 
 function Player({ item, index }) {
@@ -29,16 +47,17 @@ function Item({ item, onChange, run, busy }) {
   const active = ACTIVE.includes(item.status), done = item.status === "done", failed = item.status === "failed", stopped = item.status === "cancelled";
   const retry = async () => { await run(() => api.media.retry(item.id), L("Otra vez en cola", "Queued again")); onChange(); };
   const remove = async () => { const files = removing === "files"; setRemoving(null); await run(() => api.media.remove(item.id, files), files ? L("Archivos borrados", "Files deleted") : L("Fuera de la lista", "Off the list")); onChange(); };
-  const facts = [item.uploader, item.platform, item.duration ? formatDuration(item.duration) : "", item.total_bytes ? formatBytes(item.total_bytes) : "", item.files.length > 1 ? L(`${item.files.length} archivos`, `${item.files.length} files`) : "", formatDate(item.finished_at || item.created_at)].filter(Boolean).join(", ");
+  const facts = [item.uploader, siteOf(item), item.total_bytes ? formatBytes(item.total_bytes) : "", item.files.length > 1 ? L(`${item.files.length} archivos`, `${item.files.length} files`) : "", formatDate(item.finished_at || item.created_at)].filter(Boolean).join(", ");
+  const [why, detail] = String(item.error || "").split(/\s*Detalle:\s*/);
   const progress = item.status === "queued" ? L("En cola", "Queued") : [item.detail || L("Descargando", "Downloading"), item.progress ? `${Math.round(item.progress)} %` : "", item.speed, item.eta && L(`quedan ${item.eta}`, `${item.eta} left`)].filter(Boolean).join(", ");
   return (
     <li className="h-linea descarga" {...(item.link_id ? { ...asThing("link", item.link_id, item.title || item.url, item.kind || "video"), tabIndex: 0 } : {})}>
-      {done && item.files.length > 0 ? <button type="button" className="h-btn h-btn-i" aria-expanded={open} title={open ? L("Ocultar", "Hide") : L("Reproducir", "Play")} aria-label={open ? L("Ocultar", "Hide") : L("Reproducir", "Play")} onClick={() => setOpen(!open)}><Ic n={open ? "arriba" : "play"} /></button> : <span className="h-btn h-btn-0 h-btn-i quieto"><Ic n={item.kind || "bajar"} /></span>}
+      <Look item={item} open={open} onOpen={() => setOpen(!open)} />
       <div className="crece">
-        <span className="medio corta block">{item.title || item.url}</span>
+        <span className="medio corta block" title={item.url}>{nameOf(item)}</span>
         {active ? <><div className={`h-prog ${item.progress ? "" : "h-neutro"}`} style={{ "--v": Math.max(0.02, (item.progress || 0) / 100) }} role="progressbar" aria-valuenow={Math.round(item.progress || 0)} aria-valuemin="0" aria-valuemax="100" /><span className="t2 f1 num">{progress}</span></>
           : <span className="t3 f1 block">{facts}, <a className="enl" href={item.url} target="_blank" rel="noreferrer">{L("original", "original")}</a></span>}
-        {failed && <p className="mal f1">{item.error}</p>}
+        {failed && <p className="mal f1" title={detail}>{why}</p>}
         {failed && item.login && <LoginButton login={item.login} onSaved={retry} />}
         {stopped && <span className="t2 f1">{L("Cancelada", "Cancelled")}</span>}
         {done && item.detail && <span className="t3 f1 block">{item.detail}</span>}
@@ -70,10 +89,11 @@ function Tools({ run, busy }) {
     load();
   };
   const rows = tools ? [["yt-dlp", tools.ytdlp, L("vídeo y audio", "video and audio")], ["gallery-dl", tools.gallerydl, L("fotos y carruseles", "photos and carousels")], ["ffmpeg", tools.ffmpeg, L("unir y convertir", "join and convert")]] : [];
+  const missing = rows.filter(([, t]) => !t.found);
   return (
     <Section title={L("Programas", "Programs")} aside={<button type="button" className="h-btn h-btn-s" onClick={update} disabled={busy || !tools}>{L("Actualizar", "Update")}</button>}>
-      {!tools ? <p className="h-carga">{L("Comprobando", "Checking")}</p> : <table className="h-tabla"><tbody>{rows.map(([name, t, what]) => <tr key={name}><td className="medio">{name}</td><td className="t3">{what}</td><td title={t.path}>{t.found ? <span className="t2">{t.version || L("versión desconocida", "unknown version")}, {L(...HOW[t.how] || [t.how, t.how])}</span> : <span className="mal">{L("No está", "Missing")}</span>}</td></tr>)}</tbody></table>}
-      {tools && rows.some(([, t]) => !t.found) && <p className="t3 f1 mt-2">{L("Se instalan con", "Install them with")} <code>{tools.install_command}</code>{!tools.ffmpeg.found && <> {L("y", "and")} <code>winget install Gyan.FFmpeg</code></>}</p>}
+      {!tools ? <p className="h-carga">{L("Comprobando", "Checking")}</p> : <ul className="programas">{rows.map(([name, t, what]) => <li key={name} title={[what, t.path, t.how && L(...(HOW[t.how] || [t.how, t.how]))].filter(Boolean).join(", ")}><span className="medio">{name}</span> {t.found ? <span className="t3 num">{String(t.version || L("versión desconocida", "unknown version")).replace(/^N-\d+-g[0-9a-f]+-(\d{4})(\d\d)(\d\d)$/, "$1.$2.$3")}</span> : <span className="mal">{L("no está", "missing")}</span>}</li>)}</ul>}
+      {missing.length > 0 && <p className="t3 f1 mt-2">{L("Se instalan con", "Install them with")} <code>{tools.install_command}</code>{!tools.ffmpeg.found && <> {L("y", "and")} <code>winget install Gyan.FFmpeg</code></>}</p>}
     </Section>
   );
 }
@@ -123,7 +143,7 @@ export default function Descargas() {
       </form>
       <Section>
         {data && items.length === 0 && <p className="vac">{L("Nada descargado todavía", "Nothing downloaded yet")}</p>}
-        <ul>{items.map((item) => <Item key={item.id} item={item} onChange={load} run={run} busy={busy} />)}</ul>
+        <ul className="descargas">{items.map((item) => <Item key={item.id} item={item} onChange={load} run={run} busy={busy} />)}</ul>
       </Section>
       <Tools run={run} busy={busy} />
     </Page>

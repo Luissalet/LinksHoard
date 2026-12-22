@@ -44,7 +44,7 @@ export function applyLink(ref, value) {
 const LINK_LABELS = { title: "Título", notes: "Notas", read: "Leído", archived: "Archivado", favorite: "Favorito", queued: "Cola de lectura" };
 function linkLabel(doc, where) {
   const [field, key, part] = where.split("/").map(decodeURIComponent);
-  if (field === "tags") return `Etiqueta · ${key}`;
+  if (field === "tags") return `Etiqueta ${key}`;
   if (field === "highlights") return part === "note" ? `Nota de «${short(doc?.highlights?.find((h) => h.id === key)?.text, 40)}»` : "Subrayado";
   return LINK_LABELS[field] || "";
 }
@@ -78,7 +78,7 @@ function collectionLabel(doc, where) {
   if (!where) return "Colección";
   if (field !== "entries") return COLLECTION_LABELS[field] || "";
   const title = short(doc?.entries?.find((e) => e.id === key)?.title || getLink(key)?.title || "");
-  return part ? `Orden · ${title}` : title;
+  return part ? `Orden de «${title}»` : title;
 }
 
 // ------------------------------------------------------- the tools rehearsed --

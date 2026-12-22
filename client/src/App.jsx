@@ -161,7 +161,7 @@ export default function App() {
             <div className="h-aviso" role="alert"><span className="h-crece">{L("No se ha podido cargar el estado", "Could not load the state")}: {error}</span><button type="button" className="h-btn h-btn-0 h-btn-s" onClick={refresh}>{L("Reintentar", "Retry")}</button></div>
           )}
           {state ? <Component key={readerMatch?.[1] || route.split("?")[0]} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")} fromFamily={readerQuery.get("family") === "1"} returnTo={readerQuery.get("from")} translationLang={readerQuery.get("translation")} openPanel={readerQuery.get("panel")}
-            highlightId={highlightMatch ? highlightMatch[1] : readerQuery.get("highlight")} segment={readerQuery.get("segment")} collectionId={collectionMatch?.[1]} /> : !error && <p className="h-vacio">{L("Cargando", "Loading")}</p>}
+            highlightId={highlightMatch ? highlightMatch[1] : readerQuery.get("highlight")} segment={readerQuery.get("segment")} startAt={readerQuery.get("t")} collectionId={collectionMatch?.[1]} /> : !error && <p className="h-vacio">{L("Cargando", "Loading")}</p>}
           <ListenBar />
         </main>
         <footer className="h-estado h-barra h-abajo">

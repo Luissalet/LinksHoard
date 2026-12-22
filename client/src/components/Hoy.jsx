@@ -36,7 +36,7 @@ export default function Hoy() {
       </ul></section>}
       {queue.length > 0 && <section><h2>{L("Cola de lectura", "Reading queue")}</h2><ol>
         {queue.map((item, i) => <li key={item.id} className="h-linea" {...asThing("link", item.id, item.title, "page")} tabIndex={0}>
-          <span className="t3 num orden">{i + 1}</span><a className="crece corta medio" href={item.path}>{item.title}</a>
+          <span className="t3 num orden">{i + 1}</span><a className="crece corta medio" href={item.path} title={item.title}>{item.title}</a>
           <span className="quita fila junta">
             <button type="button" className="h-btn h-btn-0 h-btn-s h-btn-i" title={L("Subir", "Move up")} aria-label={L(`Subir: ${item.title}`, `Move up: ${item.title}`)} disabled={busy || i === 0} onClick={() => change(item.id, "up")}><Ic n="arriba" /></button>
             <button type="button" className="h-btn h-btn-0 h-btn-s h-btn-i" title={L("Bajar", "Move down")} aria-label={L(`Bajar: ${item.title}`, `Move down: ${item.title}`)} disabled={busy || i === queue.length - 1} onClick={() => change(item.id, "down")}><Ic n="abajo" /></button>

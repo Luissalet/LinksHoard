@@ -112,7 +112,7 @@ function ensureRow(id) {
   return getRow(id);
 }
 
-function readModel(id) {
+export function readModel(id) {
   try { return JSON.parse(fs.readFileSync(path.join(digestDir(id), "digest.json"), "utf8")); } catch { return null; }
 }
 
@@ -941,9 +941,9 @@ export function initVideoDigest() {
   }
 }
 
-export function listDigests({ limit = 30 } = {}) {
+export function listDigests({ limit = 30, id = null } = {}) {
   return db().prepare(`SELECT d.link_id, d.status, d.stage, d.detail, d.error, d.focus, d.stats, d.updated_at, d.finished_at, l.title, l.url, l.url_original FROM link_digest d
-    JOIN links l ON l.id = d.link_id ORDER BY d.updated_at DESC LIMIT ?`).all(Math.max(1, Math.min(200, Number(limit) || 30))).map((r) => {
+    JOIN links l ON l.id = d.link_id ${id ? "WHERE d.link_id = ?" : ""} ORDER BY d.updated_at DESC LIMIT ?`).all(...(id ? [id] : []), Math.max(1, Math.min(200, Number(limit) || 30))).map((r) => {
     let stats = {};
     try { stats = JSON.parse(r.stats || "{}"); } catch { stats = {}; }
     return { link_id: r.link_id, title: stats.title || r.title, url: r.url, status: r.status, stage: r.stage || undefined, detail: r.detail || undefined, focus: r.focus || undefined,

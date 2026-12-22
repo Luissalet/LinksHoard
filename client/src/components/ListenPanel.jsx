@@ -45,7 +45,7 @@ export default function ListenPanel({ linkId, notify }) {
 
   return (
     <span className="fila junta escucha" data-testid="listen-panel" data-status={view.status}>
-      <button type="button" className={`h-btn ${failed ? "mal" : ""}`} title={hint || undefined} disabled={busy || active} data-testid="listen-play" onClick={ready && here ? player.toggle : listen}><Ic n={playing ? "pausa" : "escuchar"} /><span className="corta">{label}</span></button>
+      <button type="button" className={`h-btn ${failed ? "mal" : ""}`} title={hint || undefined} aria-label={label} disabled={busy || active} data-testid="listen-play" onClick={ready && here ? player.toggle : listen}><Ic n={playing ? "pausa" : "escuchar"} /><span className="corta">{label}</span></button>
       <Menu className="h-btn h-btn-i flecha" label={L("Más de escuchar", "More about listening")} items={[
         ...(ready && position > 1 ? [{ label: L("Desde el principio", "From the start"), icon: "volver", onSelect: fromStart }] : []),
         { label: view.queued ? L("Quitar de Escuchar después", "Remove from Listen later") : L("Escuchar después", "Listen later"), icon: "todo", onSelect: later },

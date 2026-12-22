@@ -5,6 +5,7 @@ import { L } from "../lang.js";
 import { Field, Page, Section, useAction } from "../components/ui.jsx";
 import { Ic } from "../components/icons.jsx";
 import { formatDuration } from "../format.js";
+import Wave from "../components/Wave.jsx";
 
 const TOOLS = [
   { tool: "describe", label: ["Qué suena", "What it sounds like"], help: ["Con qué se parece más", "What it resembles most"] },
@@ -16,7 +17,24 @@ const TOOLS = [
   { tool: "find", label: ["¿En qué momento?", "At what moment?"], help: ["Los tramos donde suena lo que escribes", "The stretches where what you write sounds"], query: true },
 ];
 const STEP = { venv: ["creando el entorno", "creating the environment"], packages: ["instalando paquetes", "installing packages"], models: ["descargando modelos", "downloading models"] };
-const num = (v) => (v === "" || v === undefined ? undefined : Number(v));
+const clock = (s) => formatDuration(s) || "0:00";
+/** Seconds of «1:23», «83» or «1:02:03»; null when it is not a time. */
+export const secondsOf = (text) => { const v = String(text || "").trim().replace(",", "."); if (!v) return null; const p = v.split(":").map(Number); return p.some((x) => !Number.isFinite(x)) ? null : p.reduce((a, x) => a * 60 + x, 0); };
+
+/** What a tool heard, laid along the sound: stretches with how loud they are, or the moments found. */
+function Heard({ data, tool, total, now, onSeek }) {
+  if (tool === "timeline" && data?.sections?.length) {
+    const quiet = Math.min(...data.sections.map((s) => s.lufs ?? 0)) - 6, loud = Math.max(...data.sections.map((s) => s.lufs ?? 0));
+    const sharp = (data.events || []).filter((e) => e.exposed !== false);
+    return <>
+      <p className="t2">{[data.loudness?.integrated_lufs !== undefined && L(`${String(data.loudness.integrated_lufs).replace(".", ",").replace("-", "−")} LUFS en total`, `${data.loudness.integrated_lufs} LUFS overall`), data.music?.tempo && L(`${Math.round(data.music.tempo)} pulsos por minuto`, `${Math.round(data.music.tempo)} beats per minute`)].filter(Boolean).join(", ")}</p>
+      <ol className="tramos">{data.sections.map((s) => <li key={s.start} aria-current={now >= s.start && now < s.end && now > 0 ? "true" : undefined}><button type="button" className="num" onClick={() => onSeek(s.start)}>{clock(s.start)}</button><span>{s.label}</span><i style={{ "--v": s.lufs === undefined ? 0 : (s.lufs - quiet) / Math.max(1, loud - quiet) }} title={s.lufs === undefined ? "" : `${s.lufs} LUFS`} /></li>)}</ol>
+      {sharp.length > 0 && <ul className="golpes">{sharp.map((e) => <li key={e.t}><button type="button" className="num" onClick={() => onSeek(Math.max(0, e.t - 0.5))}>{clock(e.t)}</button> {e.label}</li>)}</ul>}
+    </>;
+  }
+  if (tool === "find" && data?.segments) return data.segments.length ? <ol className="tramos">{data.segments.map((s) => <li key={s.start}><button type="button" className="num" onClick={() => onSeek(s.start)}>{clock(s.start)}</button><span>{L("hasta", "to")} <span className="num">{clock(s.end)}</span></span><i style={{ "--v": Math.max(0.05, Math.min(1, (s.z || 0) / 6)) }} title={s.verdict} /></li>)}</ol> : <p className="t2">{L("No suena en ningún momento", "It does not sound at any moment")}</p>;
+  return null;
+}
 
 /** The listening engine: point it at a sound and read what it hears. */
 export default function Sentidos() {
@@ -29,8 +47,10 @@ export default function Sentidos() {
   const [filePath, setFilePath] = useState("");
   const [url, setUrl] = useState("");
   const [query, setQuery] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [span, setSpan] = useState(null);        // the stretch picked on the wave, [from, to] in seconds
+  const [now, setNow] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const audio = useRef(null);
   const [detail, setDetail] = useState("normal");
   const [working, setWorking] = useState("");
   const [result, setResult] = useState(null);
@@ -46,12 +66,16 @@ export default function Sentidos() {
   }, [settingUp, load]);
   useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, [st?.setup?.log?.length]);
 
+  const chosen = mode === "library" ? sources.find((s) => s.path === pick) : null, file = mode === "library" ? pick : mode === "path" ? (/\.\w{2,5}$/.test(filePath.trim()) ? filePath.trim() : "") : "";
+  useEffect(() => { setNow(0); setSpan(null); setResult(null); setPlaying(false); }, [file, mode]);
+  const seek = (s, play = false) => { setNow(s); const a = audio.current; if (!a) return; a.currentTime = s; if (play) a.play().catch(() => {}); };
+  const bound = (i, text) => { const s = secondsOf(text); if (s === null) { if (!text.trim() && span) setSpan(null); return; } const next = span ? [...span] : [0, chosen?.duration || 1e6]; next[i] = s; if (next[1] > next[0]) setSpan(next); };
   const source = () => (mode === "library" ? { path: pick } : mode === "path" ? { path: filePath.trim() } : { url: url.trim() });
   const haveSource = Boolean(mode === "library" ? pick : mode === "path" ? filePath.trim() : url.trim());
   const analyse = async (t) => {
     setWorking(t.tool); setResult(null);
     try {
-      const out = await api.sentidos.run({ tool: t.tool, ...source(), query: t.query ? query.trim() : undefined, start: num(from), end: num(to), detail: t.detail ? detail : undefined });
+      const out = await api.sentidos.run({ tool: t.tool, ...source(), query: t.query ? query.trim() : undefined, start: span?.[0], end: span?.[1], detail: t.detail ? detail : undefined, with_data: ["timeline", "find"].includes(t.tool) });
       setResult({ ...out, label: L(...t.label) });
     } catch (e) { setResult({ ok: false, label: L(...t.label), error: e.message }); } finally { setWorking(""); load(); }
   };
@@ -88,10 +112,18 @@ export default function Sentidos() {
               {mode === "url" && <input className="h-campo" aria-label={L("Enlace", "Link")} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />}
             </div>
           </div>
-          <div className="campos">
-            <Field label={L("Desde el segundo", "From second")}><input className="h-campo" type="number" min="0" step="0.1" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-            <Field label={L("Hasta", "To")}><input className="h-campo" type="number" min="0" step="0.1" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
-            <Field label={L("Detalle de tramos y hoja", "Detail of stretches and sheet")}><select className="h-sel" value={detail} onChange={(e) => setDetail(e.target.value)}><option value="low">{L("Poco", "Low")}</option><option value="normal">{L("Normal", "Normal")}</option><option value="high">{L("Mucho", "High")}</option></select></Field>
+          {file && <div className="sonido">
+            {chosen?.url && <button type="button" className="h-btn h-btn-i" aria-label={playing ? L("Pausar", "Pause") : L("Escuchar", "Listen")} title={playing ? L("Pausar", "Pause") : L("Escuchar", "Listen")} onClick={() => (playing ? audio.current.pause() : seek(span && (now < span[0] || now >= span[1]) ? span[0] : now, true))}><Ic n={playing ? "pausa" : "play"} /></button>}
+            <Wave key={file} src={`/api/sentidos/wave?path=${encodeURIComponent(file)}`} at={now} height={92} onSeek={(s) => { setSpan(null); seek(s); }} onSelect={(s) => setSpan(s.map((x) => Math.round(x * 10) / 10))} picked={span} label={L("Sonido: arrastra para elegir un tramo", "Sound: drag to pick a stretch")}
+              bands={result?.data?.segments?.map((s) => ({ at: s.start, to: s.end })) || []} marks={(result?.data?.events || []).filter((e) => e.exposed !== false).map((e) => e.t)} />
+            {chosen?.url && <audio ref={audio} src={chosen.url} preload="metadata" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onTimeUpdate={(e) => { const s = e.currentTarget.currentTime; setNow(s); if (span && s >= span[1]) e.currentTarget.pause(); }} />}
+          </div>}
+          <div className="fila-w t2">
+            <label className="fila">{L("Solo de", "Only from")}<input className="h-campo hora-c num" inputMode="numeric" placeholder="0:00" key={`a${span?.[0]}`} defaultValue={span ? clock(span[0]) : ""} onBlur={(e) => bound(0, e.target.value)} /></label>
+            <label className="fila">{L("a", "to")}<input className="h-campo hora-c num" inputMode="numeric" placeholder={L("final", "end")} key={`b${span?.[1]}`} defaultValue={span ? clock(span[1]) : ""} onBlur={(e) => bound(1, e.target.value)} /></label>
+            {span && <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => setSpan(null)}>{L("Entero", "All of it")}</button>}
+            <span className="crece" />
+            <label className="fila">{L("Detalle", "Detail")}<select className="h-sel" value={detail} onChange={(e) => setDetail(e.target.value)}><option value="low">{L("Poco", "Low")}</option><option value="normal">{L("Normal", "Normal")}</option><option value="high">{L("Mucho", "High")}</option></select></label>
           </div>
           <div className="fila-w" data-testid="sentidos-tools">{TOOLS.filter((t) => !t.query).map(button)}</div>
           <div className="fila-w"><input className="h-campo" style={{ width: 260 }} aria-label={L("Lo que buscas", "What you look for")} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={L("a door slamming (mejor en inglés)", "a door slamming")} />{TOOLS.filter((t) => t.query).map(button)}</div>
@@ -100,7 +132,8 @@ export default function Sentidos() {
           <div className="fila"><b>{result.label}</b><span className="t3 corta crece">{result.source?.label}</span>{result.ok && result.text && <button type="button" className="h-btn h-btn-s" onClick={() => navigator.clipboard?.writeText(result.text).then(() => notify({ kind: "ok", text: L("Copiado", "Copied") }))}>{L("Copiar", "Copy")}</button>}</div>
           {result.ok ? <>
             {result.image_name && <a href={api.sentidos.sheetUrl(result.image_name)} target="_blank" rel="noreferrer"><img src={api.sentidos.sheetUrl(result.image_name)} alt={L("Hoja de sonido: espectrograma, onda, volumen y eventos", "Sound sheet: spectrogram, wave, volume and events")} /></a>}
-            <pre>{result.text}</pre>
+            <Heard data={result.data} tool={result.tool} now={now} onSeek={(s) => seek(s, true)} />
+            {result.data ? <details className="t3 f1 mt-2"><summary>{L("Como lo recibe un asistente", "As an assistant gets it")}</summary><pre>{result.text}</pre></details> : <pre>{result.text}</pre>}
           </> : <p className="mal">{result.error}</p>}
         </div>}
       </Section>

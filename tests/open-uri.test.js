@@ -81,8 +81,8 @@ test("the interface knows the routes and parameters the patterns use", () => {
   assert.ok(reader.includes("(version && version !== link.article_source.version)"));
   const margin = fs.readFileSync(path.join(ROOT, "client", "src", "components", "Margen.jsx"), "utf8");
   assert.ok(margin.includes("id={`highlight-${h.id}`}"));
-  const video = fs.readFileSync(path.join(ROOT, "client", "src", "components", "VideoInsight.jsx"), "utf8");
-  assert.ok(video.includes("data-segment={s.index}"));
+  const video = fs.readFileSync(path.join(ROOT, "client", "src", "components", "VideoReading.jsx"), "utf8");
+  assert.ok(video.includes("data-segment={l.n}"));
 });
 
 let s, fixture;

@@ -37,7 +37,7 @@ export default function Margen({ body, aligned, layoutKey, link, highlights, act
   return (
     <aside className="margen" aria-label={L("Notas y subrayados", "Notes and highlights")}>
       <div className="margen-a">
-        <div className="fila-w tags">
+        <div className="fila-w tags" data-proposal-path="tags">
           {link.tags.map((t) => <span key={t} className="tag par" data-proposal-path={`tags/${encodeURIComponent(t)}`}><a href={`#/todo?tag=${encodeURIComponent(t)}`}>{t}</a><button type="button" className="quita" aria-label={L(`Quitar etiqueta ${t}`, `Remove tag ${t}`)} disabled={busy} onClick={() => onTags({ tags_remove: [t] })}><Ic n="cerrar" /></button></span>)}
           <form onSubmit={async (e) => { e.preventDefault(); if (tag.trim() && await onTags({ tags_add: [tag.trim()] })) setTag(""); }}><input className="h-campo suave" placeholder={L("Añadir etiqueta", "Add tag")} aria-label={L("Añadir etiqueta", "Add tag")} value={tag} onChange={(e) => setTag(e.target.value)} /></form>
         </div>

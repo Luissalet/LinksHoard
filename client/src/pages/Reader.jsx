@@ -4,8 +4,7 @@ import { useApp } from "../App.jsx";
 import { L } from "../lang.js";
 import { ConfirmDialog, Dialogo, Menu, useAction } from "../components/ui.jsx";
 import { Ic } from "../components/icons.jsx";
-import VideoInsight from "../components/VideoInsight.jsx";
-import VideoDigest from "../components/VideoDigest.jsx";
+import VideoReading from "../components/VideoReading.jsx";
 import ArticleQuestions from "../components/ArticleQuestions.jsx";
 import FamilyRelated from "../components/FamilyRelated.jsx";
 import CollectionPicker from "../components/CollectionPicker.jsx";
@@ -94,7 +93,7 @@ function Seleccion({ rect, onSave, onNote, onClose, onPassage, onReadingPoint })
 
 const PANELS = { buscar: ["Buscar en el texto", "Find in the text"], preguntar: ["Preguntar al artículo", "Ask the article"], pasajes: ["Pasajes", "Passages"], relacionado: ["Relacionado", "Related"], cambios: ["Copia guardada", "Saved copy"] };
 
-export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment, fromFamily, returnTo, translationLang, openPanel }) {
+export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment, startAt, fromFamily, returnTo, translationLang, openPanel }) {
   const { notify, refresh: refreshApp } = useApp();
   const [link, setLink] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -456,7 +455,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
         {markingPoint ? <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => setMarkingPoint(false)}>{L("Cancelar", "Cancel")}</button> : <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={clearPoint}>{L("Quitarlo", "Clear it")}</button>}</div>}
       <div className="lector-dos">
         <div className="h-rueda" onMouseUp={onMouseUp}>
-          <hoard-proposal uri={`hoard://links/link/${linkId}`} />
+          <hoard-proposal uri={`hoard://links/link/${linkId}`} brief="" />
           <div className="pliego" ref={bodyRef}>
             <article className={`papel ${night ? "noche" : "h-hoja"}`} data-theme={night ? undefined : "light"}>
               <header>
@@ -466,6 +465,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
                 <p className="pie">{[link.byline, link.site, link.kind !== "article" && kindLabel(link.kind), `${L("guardado", "saved")} ${formatDate(link.saved_at)}`].filter(Boolean).join(", ")}</p>
                 {documentResult && <FamilyLinks className="pie" role="status" key={documentResult.uri}>{documentResult.created ? L("Documento guardado: ", "Document saved: ") : L("Ya estaba guardado: ", "Already filed: ")}{documentResult.uri}</FamilyLinks>}
               </header>
+              <VideoReading key={`video:${linkId}`} linkId={linkId} kind={link.kind} notify={notify} segment={segment} startAt={startAt} />
               {link.fetch_status === "pending" && <p className="h-carga">{L("Leyendo la página", "Reading the page")}</p>}
               {link.fetch_status === "failed" && <div className="roto"><p>{link.fetch_error || L("No se ha podido leer la página", "Could not read the page")}</p><button type="button" className="h-btn" onClick={refetch} disabled={busy}>{L("Probar otra vez", "Try again")}</button></div>}
               {link.fetch_status === "ok" && !link.content_text && <p className="pie">{L("Esta página no tiene texto que se pueda leer aquí.", "This page has no text that can be read here.")} <a className="enl" href={link.url_original || link.url} target="_blank" rel="noreferrer">{L("Abrir el original", "Open the original")}</a></p>}
@@ -485,15 +485,13 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
                 ? <FamilyLinks key={`links:${linkId}:${link.article_source.version}:${link.fetched_at || ""}:${marks.map((m) => m.id).join()}`} className="reader-links"><div ref={textRef} className={`reader-text texto ${markingPoint ? "marcando" : ""}`} style={{ fontSize: FONT_SIZES[fontIdx], lineHeight: `${Math.round(FONT_SIZES[fontIdx] * 1.66)}px` }}>
                   {link.article_source.paragraphs.map((p) => <React.Fragment key={p.id}>
                     <p id={p.id} tabIndex={-1} className={`reader-paragraph ${activeParagraph === p.id ? "reader-paragraph-active" : ""} ${point?.source?.locator === p.id ? "punto" : ""}`} onClick={markingPoint ? () => savePoint(p.id) : undefined}>
-                      {slices(p, marks).map((s, i) => (s.mark ? <mark key={i} data-h={s.mark.id} className={`${activeHighlight === s.mark.id ? "ahora" : ""} ${s.mark.proposed ? "propuesto" : ""}`} onClick={() => { setActiveHighlight(s.mark.id); document.getElementById(`highlight-${s.mark.id}`)?.scrollIntoView({ block: "nearest" }); }}>{s.text}</mark> : s.text))}
+                      {slices(p, marks).map((s, i) => (s.mark ? <mark key={i} data-h={s.mark.id} data-proposal-path={s.mark.proposed ? `highlights/${encodeURIComponent(s.mark.id)}` : undefined} className={`${activeHighlight === s.mark.id ? "ahora" : ""} ${s.mark.proposed ? "propuesto" : ""}`} onClick={() => { setActiveHighlight(s.mark.id); document.getElementById(`highlight-${s.mark.id}`)?.scrollIntoView({ block: "nearest" }); }}>{s.text}</mark> : s.text))}
                       {panel === "pasajes" && <button type="button" className="h-btn h-btn-s h-btn-i mas-p" disabled={passageBusy} title={L("Añadir el párrafo a los pasajes", "Add the paragraph to the passages")} aria-label={L("Añadir el párrafo a los pasajes", "Add the paragraph to the passages")} onClick={() => collectPassage({ paragraph_id: p.id })}><Ic n="mas" /></button>}
                     </p>
                     {translation.lang && translation.items.has(p.id) && <p id={`translation-${p.id}`} tabIndex={-1} className="reader-translation" lang={translation.lang} data-translation="1">{translation.items.get(p.id)}</p>}
                   </React.Fragment>)}
                 </div></FamilyLinks>
                 : <FoldView link={link} level={level} lang={foldLang} notify={notify} onOpen={openParagraph} onAddNote={addNote} reloadKey={foldReload} />)}
-              <VideoInsight linkId={linkId} kind={link.kind} notify={notify} segment={segment} />
-              <VideoDigest linkId={linkId} kind={link.kind} notify={notify} />
             </article>
             <Margen body={bodyRef} aligned={level === 1 && !comparing} layoutKey={`${fontIdx}:${panel}:${marks.length}:${translation.items.size}:${level}`} link={link} highlights={highlights} active={activeHighlight} onActive={setActiveHighlight} noteFor={noteFor} busy={busy}
               notes={notes} onNotes={setNotes} onSaveNotes={saveNotes} onTags={changeTags} onNote={saveNoteFor} onDelete={setPendingDelete} onCards={sendToHypatia} onPassage={panel === "pasajes" ? (h) => collectPassage({ highlight_id: h.id }) : null}

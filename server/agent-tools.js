@@ -31,6 +31,7 @@ import { readPost } from "./post-reader.js";
 import { camoufoxStatus } from "./camoufox.js";
 import * as video from "./videoinsight.js";
 import * as digest from "./videodigest.js";
+import { listVideos } from "./media-view.js";
 import { highlightsToCards, DEFAULT_DECK } from "./cards.js";
 import { linkToApplication } from "./job-offer.js";
 import { resurface, resurfaceSettings } from "./resurface.js";
@@ -865,9 +866,9 @@ export const TOOLS = [
     async (a) => { const link = resolveLinkOrFail(a); return digest.frameAt(link.id, a.t, { width: a.width }); }),
 
   tool("video_digests",
-    "List the video digests and their state — digests de vídeo, vídeos digeridos\nThe latest digests: title, url, status, stage while running, focus, duration and the tokens of their brief level.\nSinónimos: qué vídeos he digerido, estado del digest, lista de vídeos resumidos",
-    z.object({ limit: z.number().int().min(1).max(200).default(30) }), RO,
-    (a) => ({ digests: digest.listDigests({ limit: a.limit }) })),
+    "List the video digests and their state — digests de vídeo, vídeos digeridos\nThe latest digests: title, url, status, stage while running, focus, duration and the tokens of their brief level. With all, every video of the library, also without a digest: what it is about, its chapters with their second, and whether its words and its file are here.\nSinónimos: qué vídeos he digerido, estado del digest, lista de vídeos resumidos",
+    z.object({ limit: z.number().int().min(1).max(200).default(30), all: z.boolean().default(false).describe("Every video of the library") }), RO,
+    (a) => (a.all ? { videos: listVideos({ limit: a.limit }).map(({ strip, ...v }) => v) } : { digests: digest.listDigests({ limit: a.limit }) })),
 
   // ---- Sentidos: listening (sentidos.js, sentidos-tools.js) ----
   tool("audio_describe",

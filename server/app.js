@@ -14,6 +14,7 @@ import { installMediaRoutes } from "./media-routes.js";
 import { initMedia } from "./media.js";
 import { initVideoInsight } from "./videoinsight.js";
 import { installVideoRoutes } from "./video-routes.js";
+import { installMediaViewRoutes } from "./media-view.js";
 import { initVideoDigest } from "./videodigest.js";
 import { initCrawls } from "./sitecrawl.js";
 import { installDigestRoutes } from "./digest-routes.js";
@@ -74,6 +75,7 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   installRoutes(app, { version, dataDirConfigured });
   installMediaRoutes(app);
   installVideoRoutes(app);
+  installMediaViewRoutes(app);
   installDigestRoutes(app);
   installListenRoutes(app);
   installSentidosRoutes(app);

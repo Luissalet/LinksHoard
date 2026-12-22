@@ -68,7 +68,7 @@ export function Hoja(props) {
       </div>
       <div className="pieza-n">
         <span className="titulo">{link.title || link.url}</span>
-        <span className="datos corta">{state(link) || facts(link)}</span>
+        <span className="datos corta" title={facts(link)}>{state(link) || facts(link)}</span>
         <Gestos {...props} />
       </div>
     </li>
@@ -85,7 +85,7 @@ export function Fila(props) {
         <div className="fila"><span className="titulo corta">{link.title || link.url}</span><span className="t3 f1 sitio-n">{link.site}</span></div>
         {link.excerpt && <p className="t3 corta">{link.excerpt}</p>}
       </div>
-      <span className="t3 f1 corta etiquetas">{link.tags.join(", ")}</span>
+      <span className="t3 f1 corta etiquetas" title={link.tags.join(", ")}>{link.tags.join(", ")}</span>
       <span className="t3 f1 num minutos">{state(link) || readingTime(link.word_count)}</span>
       <Gestos {...props} />
     </li>
@@ -94,5 +94,5 @@ export function Fila(props) {
 
 /** A saved page in a short list: its name, and why it is there. */
 export function Breve({ href, title, detail, children, ...rest }) {
-  return <li className="h-linea" {...rest}><Ic n="page" /><a className="crece" href={href}><span className="corta block medio">{title}</span>{detail && <span className="corta block t3 f1">{detail}</span>}</a>{children}</li>;
+  return <li className="h-linea" {...rest}><Ic n="page" /><a className="crece" href={href} title={title}><span className="corta block medio">{title}</span>{detail && <span className="corta block t3 f1">{detail}</span>}</a>{children}</li>;
 }

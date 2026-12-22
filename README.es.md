@@ -67,8 +67,11 @@ El manifiesto declara lo que Links recibe (una dirección web: para guardar la p
 - Lee una publicación social como texto desde la app o con `read_post`. La app prueba primero su propio perfil de navegador. Si falla, prueba gallery-dl con la sesión guardada solo para X, Instagram, Threads y TikTok. Si la publicación sigue sin estar disponible, prueba Camoufox si está instalado, con un perfil persistente por sitio dentro de la carpeta de sesiones. Carga las cookies de la sesión cuando están guardadas.
 - Las actualizaciones automáticas de yt-dlp están activadas por defecto. La app intenta actualizarlo cuando una descarga usa una versión antigua o falla de una forma que apunta a una versión desfasada. Se puede desactivar en Ajustes.
 - Las descargas terminadas se pueden guardar como enlaces con la etiqueta `descarga`.
+- Cada descarga enseña lo que ha traído: un fotograma del vídeo, la foto o la onda del sonido.
 
 ### Vídeo
+- **Página de vídeos**: cada vídeo de la biblioteca como una tira de película, con sus fotogramas repartidos a lo largo de su tiempo y los capítulos debajo. Al pulsar un punto se abre por ese momento.
+- **Ver y leer**: un vídeo guardado se abre con el reproductor, su tira, el resumen y lo que se dice como texto para leer, capítulo a capítulo. La frase que suena se enciende, cualquier frase suena desde ahí y se puede buscar en lo dicho.
 - **Análisis** genera una transcripción buscable con marcas de tiempo (Funes a través de Hoard Link, o faster-whisper local) y fotogramas clave por cambio de escena (hasta 24 por defecto). Analiza una descarga, adjunta un archivo de vídeo a un enlace guardado o indica la ruta de un vídeo local.
 - **Digest** guarda un dosier de vídeo por capas para leerlo, hacer preguntas y buscar en él. Puede descargar y transcribir el vídeo, leer el texto en pantalla por OCR y escribir capítulos y un resumen con el modelo del Hub. Las capas disponibles dependen de los servicios configurados. Se puede guardar una copia en una carpeta de exportación. Véase [docs/VIDEO_DIGEST.md](docs/VIDEO_DIGEST.md).
 - Abre **GitHub** en un digest listo o parcial para revisar las referencias del texto original y el OCR guardado. Cada cita permite volver a la foto o al fotograma. Las direcciones repetidas comparten una entrada y las recortadas quedan sin enlace. Leer esta capa no consulta GitHub.
@@ -79,6 +82,7 @@ El manifiesto declara lo que Links recibe (una dirección web: para guardar la p
 - Barra de reproducción con pausa, saltos, velocidad y reanudación de posición; una cola ordenada de «escuchar después»; voz elegida según el idioma del enlace o en la página Escuchar. Véase [docs/ESCUCHAR.md](docs/ESCUCHAR.md).
 
 ### Sentidos
+- La página enseña la onda del sonido: se escucha, se arrastra para elegir un tramo y se lee qué suena en cada parte y con qué volumen, puesto en su sitio.
 - Motor de escucha local opcional (modelos CLAP y AudioSet en CPU) que describe, busca y compara sonidos, mide audio, estima si suena grabado o sintético y dibuja líneas de tiempo y hojas de contacto. Una vez preparado, puede añadir una capa de banda sonora a los digests de vídeo. Prepáralo desde la página Sentidos o con la acción `setup` de `audio_status`. Véase [docs/SENTIDOS.md](docs/SENTIDOS.md).
 
 ### Copiloto de Faustus y App Dock

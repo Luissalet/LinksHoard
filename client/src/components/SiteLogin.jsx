@@ -78,7 +78,6 @@ export function SessionsPanel({ notify }) {
   const active = data.active;
   return (
     <div>
-      <p className="t3 f1 mb-2">{L(`Para lo que un sitio solo enseña con cuenta. Entras en una ventana aparte de ${data.browser ? data.browser.name : "tu navegador"} y la sesión se queda aquí.`, `For what a site only shows with an account. You sign in on a separate ${data.browser ? data.browser.name : "browser"} window and the session stays here.`)}</p>
       {!data.browser && <p className="mal mb-2">{L("No hay ningún navegador compatible en este equipo", "There is no supported browser on this computer")}</p>}
       {active && <div className="caja mb-2"><b>{active.label}</b><WindowStatus active={active} busy={busy} onFinish={() => act(api.sessions.finish)} onCancel={() => act(api.sessions.cancel)} /></div>}
       <ul className="sitios">{data.sites.map((s) => (

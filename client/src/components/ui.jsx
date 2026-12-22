@@ -83,7 +83,8 @@ export function ConfirmDialog({ open, title, text, confirmLabel = L("Borrar", "D
 }
 
 /** «…» with what does not need to be in sight. items: [{ label, icon?, onSelect, danger?, key? } | null (a line)] */
-export function Menu({ items, label = L("Más acciones", "More actions"), children, className = "h-btn h-btn-0 h-btn-i" }) {
+export function Menu({ items, label: given, children, className = "h-btn h-btn-0 h-btn-i" }) {
+  const named = Boolean(given), label = given || L("Más acciones", "More actions");
   const [at, setAt] = useState(null);
   const button = useRef(null), menu = useRef(null);
   useLayoutEffect(() => {
@@ -103,7 +104,7 @@ export function Menu({ items, label = L("Más acciones", "More actions"), childr
   };
   return (
     <>
-      <button ref={button} type="button" className={className} aria-haspopup="menu" aria-expanded={!!at} aria-label={children ? undefined : label} title={children ? undefined : label}
+      <button ref={button} type="button" className={className} aria-haspopup="menu" aria-expanded={!!at} aria-label={children && !named ? undefined : label} title={children && !named ? undefined : label}
         onClick={(e) => { e.stopPropagation(); setAt(at ? null : e.currentTarget.getBoundingClientRect()); }}>{children || <Ic n="puntos" />}</button>
       {at && <>
         <div className="menu-v" onMouseDown={close} />

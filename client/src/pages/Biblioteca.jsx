@@ -1,3 +1,4 @@
+import { every } from "../../../server/hoard-commons/fast.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -80,8 +81,7 @@ export default function Biblioteca({ view }) {
   // while a page is still being read, look again: its title and text appear on their own
   useEffect(() => {
     if (!items?.some((l) => l.fetch_status === "pending")) return undefined;
-    const t = setInterval(load, 2000);
-    return () => clearInterval(t);
+    return every(2000, load, { first: false });
   }, [items, load]);
 
   const open = useCallback((link) => {

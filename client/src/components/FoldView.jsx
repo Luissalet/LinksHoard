@@ -1,3 +1,4 @@
+import { every } from "../../../server/hoard-commons/fast.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { L } from "../lang.js";
@@ -59,8 +60,7 @@ export default function FoldView({ link, level, lang, notify, onOpen, onAddNote,
   const running = doc?.generation.status === "running";
   useEffect(() => {
     if (!running) return undefined;
-    const t = setInterval(load, 3000);
-    return () => clearInterval(t);
+    return every(3000, load, { first: false });
   }, [running, load]);
   const generate = async (force = false) => {
     setStarting(true);

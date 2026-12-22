@@ -1,3 +1,4 @@
+import { every } from "../../../server/hoard-commons/fast.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { L, locale } from "../lang.js";
@@ -66,8 +67,7 @@ export default function VideoReading({ linkId, kind, notify, segment, startAt })
   const digesting = ["queued", "running"].includes(page?.text.status), hearing = ["queued", "running"].includes(view?.status), working = digesting || hearing;
   useEffect(() => {
     if (!working) return undefined;
-    const t = setInterval(load, 2500);
-    return () => clearInterval(t);
+    return every(2500, load, { first: false });
   }, [working, load]);
 
   const seek = useCallback((s, play = true) => {

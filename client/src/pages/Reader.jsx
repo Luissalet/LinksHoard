@@ -1,3 +1,4 @@
+import { every } from "../../../server/hoard-commons/fast.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -240,8 +241,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   }, [linkId, selection]);
   useEffect(() => {
     if (!link || link.fetch_status !== "pending") return undefined;
-    const t = setInterval(load, 2000);
-    return () => clearInterval(t);
+    return every(2000, load, { first: false });
   }, [link, load]);
 
   const onMouseUp = () => {

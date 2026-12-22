@@ -1,3 +1,4 @@
+import { every } from "../../../server/hoard-commons/fast.js";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -113,8 +114,7 @@ export default function Descargas() {
   const hasActive = useMemo(() => !!data?.items.some((i) => ACTIVE.includes(i.status)), [data]);
   useEffect(() => {
     if (!hasActive) return undefined;
-    const t = setInterval(load, 1000);
-    return () => clearInterval(t);
+    return every(1000, load, { first: false });
   }, [hasActive, load]);
   // a finished download may have saved a link: keep the sidebar counters honest
   const wasActive = useRef(false);

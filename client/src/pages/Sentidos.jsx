@@ -1,3 +1,4 @@
+import { every } from "../../../server/hoard-commons/fast.js";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -61,8 +62,7 @@ export default function Sentidos() {
   const settingUp = Boolean(st?.setup?.running);
   useEffect(() => {
     if (!settingUp) return undefined;
-    const t = setInterval(load, 2000);
-    return () => clearInterval(t);
+    return every(2000, load, { first: false });
   }, [settingUp, load]);
   useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, [st?.setup?.log?.length]);
 

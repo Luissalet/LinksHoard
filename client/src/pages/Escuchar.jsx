@@ -1,3 +1,4 @@
+import { every } from "../../../server/hoard-commons/fast.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -48,8 +49,7 @@ export default function Escuchar() {
   const active = data && [...data.queue, ...data.library].some((i) => ["queued", "running"].includes(i.status));
   useEffect(() => {
     if (!active) return undefined;
-    const t = setInterval(load, 2500);
-    return () => clearInterval(t);
+    return every(2500, load, { first: false });
   }, [active, load]);
   useEffect(() => { window.addEventListener("links:listen-changed", load); return () => window.removeEventListener("links:listen-changed", load); }, [load]);
 

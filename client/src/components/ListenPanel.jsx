@@ -1,3 +1,4 @@
+import { every } from "../../../server/hoard-commons/fast.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { L } from "../lang.js";
@@ -17,8 +18,7 @@ export default function ListenPanel({ linkId, notify }) {
   const active = view && ["queued", "running"].includes(view.status);
   useEffect(() => {
     if (!active) return undefined;
-    const t = setInterval(load, 2000);
-    return () => clearInterval(t);
+    return every(2000, load, { first: false });
   }, [active, load]);
   // what the player does elsewhere (finishes, leaves the queue) shows here too
   useEffect(() => { window.addEventListener("links:listen-changed", load); return () => window.removeEventListener("links:listen-changed", load); }, [load]);

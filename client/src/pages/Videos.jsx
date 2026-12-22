@@ -1,3 +1,4 @@
+import { every } from "../../../server/hoard-commons/fast.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
@@ -46,8 +47,7 @@ export default function Videos() {
   const working = (items || []).some(active);
   useEffect(() => {
     if (!working) return undefined;
-    const t = setInterval(load, 3000);
-    return () => clearInterval(t);
+    return every(3000, load, { first: false });
   }, [working, load]);
   const submit = async (e) => {
     e.preventDefault();

@@ -1,47 +1,38 @@
-import { every } from "../../../server/hoard-commons/fast.js";
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
-import { L } from "../lang.js";
-import { ConfirmDialog, Empty, Menu, Page, Section, useAction } from "../components/ui.jsx";
-import { Ic } from "../components/icons.jsx";
-import { asThing } from "../gestures.js";
-import { clock, useListen } from "../listen.jsx";
+import { Page, Section, Field, Empty, useAction } from "../components/ui.jsx";
+import { useListen } from "../listen.jsx";
 import { formatBytes } from "../format.js";
-import Wave from "../components/Wave.jsx";
 
+const STATUS = { queued: "En cola", running: "Generando", failed: "Falló", none: "Sin audio" };
 const VOICES = ["es_ES-davefx-medium", "es_ES-sharvard-medium", "en_US-lessac-medium", "en_US-amy-medium", "en_GB-alba-medium"];
 
-/** One narrated page: its key, its name, how much of it has been heard, and what else can be done with it. */
-function Audio({ item, order, player, busy, onRetry, children }) {
-  const active = ["queued", "running"].includes(item.status), ready = item.status === "done", failed = item.status === "failed";
-  const here = player.current?.link_id === item.link_id, playing = here && player.playing;
-  const seconds = here ? player.time : item.position_s || 0, total = here && player.duration ? player.duration : item.duration_s || 0;
-  const heard = item.finished ? 1 : total ? Math.min(1, seconds / total) : 0;
+function Row({ item, children }) {
+  const active = ["queued", "running"].includes(item.status);
   return (
-    <li className="h-linea audio-l" data-testid="listen-row" data-id={item.link_id} {...asThing("link", item.link_id, item.title || item.url, "audio")} tabIndex={0}>
-      {order && <span className="t3 num orden">{order}</span>}
-      <button type="button" className={`h-btn h-btn-i ${playing ? "h-btn-1" : ""}`} disabled={busy || active} aria-label={playing ? L("Pausar", "Pause") : failed ? L("Reintentar", "Retry") : L(`Escuchar ${item.title}`, `Listen to ${item.title}`)} onClick={() => (failed ? onRetry(item) : here && ready ? player.toggle() : player.play(item.link_id))}><Ic n={playing ? "pausa" : failed ? "historial" : "play"} /></button>
-      <div className="nombre-a">
-        <a className="corta block medio" href={`#/link/${item.link_id}?from=%23%2Fescuchar`} title={item.title}>{item.title || item.url}</a>
-        {failed ? <span className="mal f1 block">{item.error || L("No se ha podido generar", "Could not make it")}</span>
-          : <span className="t3 f1 block corta">{[item.site, active ? `${L("Generando", "Making it")} ${Math.round((item.progress || 0) * 100)} %` : item.finished ? L("escuchado", "heard") : seconds > 1 ? L(`${clock(seconds)} de ${item.duration}`, `${clock(seconds)} of ${item.duration}`) : item.duration].filter(Boolean).join(", ")}</span>}
-      </div>
-      {ready ? <Wave src={`/api/links/${item.link_id}/listen/wave`} seconds={total} at={heard * total} height={36} label={L(`Posición en ${item.title}`, `Position in ${item.title}`)} onSeek={(s) => { if (here) player.seek(s); else player.play(item.link_id).then(() => setTimeout(() => player.seek(s), 400)); }} />
-        : active ? <span className="h-prog" style={{ "--v": item.progress || 0 }} /> : <span className="crece" />}
-      {children}
+    <li className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] py-2" data-testid="listen-row" data-id={item.link_id}>
+      <a className="min-w-0 flex-1 truncate text-[14px] font-semibold hover:underline" href={`#/link/${item.link_id}`}>{item.title || item.url}</a>
+      <span className="flex flex-wrap items-center gap-2 text-[12px]">
+        {item.site && <span className="help">{item.site}</span>}
+        {item.status === "done"
+          ? <span className={item.finished ? "chip chip-ok" : "chip"}>{item.finished ? "Escuchado" : item.position_s > 1 ? `${item.position} de ${item.duration}` : item.duration}</span>
+          : <span className={item.status === "failed" ? "chip chip-danger" : "chip chip-accent"} title={item.error || item.detail || ""}>{STATUS[item.status] || item.status}{active ? ` · ${Math.round((item.progress || 0) * 100)} %` : ""}</span>}
+      </span>
+      <span className="flex items-center gap-1">{children}</span>
+      {item.status === "failed" && item.error && <p className="w-full text-[12px]" style={{ color: "var(--danger-ink)" }}>{item.error}</p>}
     </li>
   );
 }
 
-/** «Escuchar después» in order, everything that has been narrated, and the voice that reads. */
+/** «Escuchar después» in order, and everything that has been narrated. */
 export default function Escuchar() {
   const { notify } = useApp();
   const player = useListen();
   const [run, busy] = useAction(notify);
   const [data, setData] = useState(null);
   const [voice, setVoice] = useState("");
-  const [removing, setRemoving] = useState(null);
+
   const load = useCallback(async () => {
     try { const out = await api.listen.page(); setData(out); setVoice(out.settings.voice || ""); } catch { setData({ queue: [], library: [], settings: {} }); }
   }, []);
@@ -49,45 +40,62 @@ export default function Escuchar() {
   const active = data && [...data.queue, ...data.library].some((i) => ["queued", "running"].includes(i.status));
   useEffect(() => {
     if (!active) return undefined;
-    return every(2500, load, { first: false });
+    const t = setInterval(load, 2500);
+    return () => clearInterval(t);
   }, [active, load]);
-  useEffect(() => { window.addEventListener("links:listen-changed", load); return () => window.removeEventListener("links:listen-changed", load); }, [load]);
+  useEffect(() => {
+    window.addEventListener("links:listen-changed", load);
+    return () => window.removeEventListener("links:listen-changed", load);
+  }, [load]);
 
   const after = async (fn, text) => { if (await run(fn, text)) { await load(); player.refreshQueue(); } };
   const move = (item, delta) => after(() => api.listen.queueAdd(item.link_id, item.queue_pos + delta));
-  const saveVoice = async (value) => { if (value === (data.settings.voice || "")) return; setVoice(value); if (await run(() => api.listen.settings({ voice: value }), L("Los audios nuevos usarán esa voz", "New audios will use that voice"))) load(); };
-  const retry = (item) => after(() => api.listen.start(item.link_id, {}), L("Generando el audio de nuevo", "Making the audio again"));
-  if (!data) return <p className="h-vacio">{L("Cargando", "Loading")}</p>;
+  const saveVoice = async (value) => { setVoice(value); await run(() => api.listen.settings({ voice: value }), "Voz guardada: se usará en los audios nuevos."); };
+
+  if (!data) return <p className="help p-8">Cargando…</p>;
   const total = data.library.reduce((n, i) => n + (i.bytes || 0), 0);
   return (
-    <Page title={L("Escuchar", "Listen")} actions={data.queue.length > 0 && <button type="button" className="h-btn h-btn-1" onClick={() => player.play(data.queue[0].link_id)} data-testid="queue-play">{L("Escuchar la cola", "Play the queue")}</button>}>
-      <Section title={L("Cola", "Queue")} aside={data.queue.length > 0 && <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => after(() => api.listen.queueClear(), L("Cola vaciada", "Queue emptied"))} disabled={busy}>{L("Vaciar", "Empty it")}</button>}>
-        {data.queue.length === 0 ? <Empty text={L("Vacía. «Escuchar después», junto al botón de escuchar de cada página, las pone aquí.", "Empty. “Listen later”, beside each page's listen button, puts them here.")} /> : (
-          <ol data-testid="listen-queue">{data.queue.map((item, i) => (
-            <Audio key={item.link_id} item={item} order={i + 1} player={player} busy={busy} onRetry={retry}>
-              <span className="quita fila junta">
-                <button type="button" className="h-btn h-btn-0 h-btn-s h-btn-i" onClick={() => move(item, -1)} disabled={busy || i === 0} title={L("Subir", "Move up")} aria-label={L("Subir en la cola", "Move up")}><Ic n="arriba" /></button>
-                <button type="button" className="h-btn h-btn-0 h-btn-s h-btn-i" onClick={() => move(item, 1)} disabled={busy || i === data.queue.length - 1} title={L("Bajar", "Move down")} aria-label={L("Bajar en la cola", "Move down")}><Ic n="abajo" /></button>
-                <button type="button" className="h-btn h-btn-0 h-btn-s h-btn-i" onClick={() => after(() => api.listen.queueRemove(item.link_id))} disabled={busy} title={L("Quitar", "Remove")} aria-label={L("Quitar de la cola", "Remove from the queue")}><Ic n="cerrar" /></button>
-              </span>
-            </Audio>))}</ol>
+    <Page title="Escuchar" description="Los enlaces guardados, leídos en voz alta por Prospero's Hoard. La cola suena seguida, un audio tras otro, y cada uno recuerda dónde lo dejaste.">
+      <Section title="Escuchar después" aside={data.queue.length > 0 && (
+        <span className="flex gap-2">
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => player.play(data.queue[0].link_id)} data-testid="queue-play">Escuchar la cola</button>
+          <button type="button" className="btn btn-sm" onClick={() => after(() => api.listen.queueClear(), "Cola vaciada.")} disabled={busy}>Vaciar</button>
+        </span>
+      )}>
+        {data.queue.length === 0 ? <Empty text="La cola está vacía. Abre un enlace y pulsa «Escuchar después»." /> : (
+          <ol data-testid="listen-queue">
+            {data.queue.map((item, i) => (
+              <Row key={item.link_id} item={item}>
+                <button type="button" className="btn btn-sm btn-icon" onClick={() => move(item, -1)} disabled={busy || i === 0} aria-label="Subir en la cola">↑</button>
+                <button type="button" className="btn btn-sm btn-icon" onClick={() => move(item, 1)} disabled={busy || i === data.queue.length - 1} aria-label="Bajar en la cola">↓</button>
+                <button type="button" className="btn btn-sm" onClick={() => player.play(item.link_id)}>Escuchar</button>
+                <button type="button" className="btn btn-sm" onClick={() => after(() => api.listen.queueRemove(item.link_id))} disabled={busy}>Quitar</button>
+              </Row>
+            ))}
+          </ol>
         )}
       </Section>
-      <Section title={L("Audios", "Audios")} aside={data.library.length > 0 && <span className="t3 f1 num">{data.library.length}, {formatBytes(total)}</span>}>
-        {data.library.length === 0 ? <Empty text={L("Ninguna página narrada todavía", "No page narrated yet")} /> : (
-          <ul data-testid="listen-library">{data.library.map((item) => (
-            <Audio key={item.link_id} item={item} player={player} busy={busy} onRetry={retry}>
-              <Menu className="h-btn h-btn-0 h-btn-s h-btn-i quita" label={L("Opciones", "Options")} items={[
-                ...(item.queued ? [] : [{ label: L("Escuchar después", "Listen later"), icon: "todo", onSelect: () => after(() => api.listen.queueAdd(item.link_id), L("En la cola", "In the queue")) }]),
-                { label: L("Borrar audio", "Delete audio"), danger: true, onSelect: () => setRemoving(item) }]} />
-            </Audio>))}</ul>
+      <Section title="Audios" className="mt-6" aside={data.library.length > 0 && <span className="help text-[12px]">{data.library.length} · {formatBytes(total)}</span>}>
+        {data.library.length === 0 ? <Empty text="Todavía no has pasado ningún enlace a audio." /> : (
+          <ul data-testid="listen-library">
+            {data.library.map((item) => (
+              <Row key={item.link_id} item={item}>
+                {item.status === "done" && <button type="button" className="btn btn-sm" onClick={() => player.play(item.link_id)}>{item.position_s > 1 && !item.finished ? "Reanudar" : "Escuchar"}</button>}
+                {item.status === "failed" && <button type="button" className="btn btn-sm" onClick={() => after(() => api.listen.start(item.link_id, {}), "Generando el audio de nuevo.")} disabled={busy}>Reintentar</button>}
+                {!item.queued && <button type="button" className="btn btn-sm" onClick={() => after(() => api.listen.queueAdd(item.link_id), "Añadido a Escuchar después.")} disabled={busy}>Escuchar después</button>}
+                <button type="button" className="btn btn-sm" onClick={() => after(() => api.listen.remove(item.link_id), "Audio borrado.")} disabled={busy}>Borrar audio</button>
+              </Row>
+            ))}
+          </ul>
         )}
       </Section>
-      <Section title={L("Voz", "Voice")}>
-        <div className="campo-c"><input className="h-campo" list="listen-voices" value={voice} placeholder={L("La que toque según el idioma", "Whichever suits the language")} aria-label={L("Voz de lectura", "Reading voice")} onChange={(e) => setVoice(e.target.value)} onBlur={(e) => saveVoice(e.target.value.trim())} data-testid="listen-voice" />
-          <datalist id="listen-voices">{VOICES.map((v) => <option key={v} value={v} />)}</datalist></div>
+      <Section title="Voz" className="mt-6">
+        <Field label="Voz de lectura" help="Vacío: una voz en español o en inglés según el idioma del enlace. Vale cualquier voz instalada en Prospero's Hoard.">
+          <input className="field" list="listen-voices" value={voice} placeholder="Automática según el idioma" onChange={(e) => setVoice(e.target.value)}
+            onBlur={(e) => { if (e.target.value.trim() !== (data.settings.voice || "")) saveVoice(e.target.value.trim()); }} data-testid="listen-voice" />
+          <datalist id="listen-voices">{VOICES.map((v) => <option key={v} value={v} />)}</datalist>
+        </Field>
       </Section>
-      <ConfirmDialog open={!!removing} title={L("¿Borrar el audio?", "Delete the audio?")} text={removing?.title} confirmLabel={L("Borrar", "Delete")} onCancel={() => setRemoving(null)} onConfirm={() => { const id = removing.link_id; setRemoving(null); after(() => api.listen.remove(id), L("Audio borrado", "Audio deleted")); }} />
     </Page>
   );
 }

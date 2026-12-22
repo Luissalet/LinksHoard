@@ -1,18 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { L, locale } from "../lang.js";
-import { Dialogo, Field, Section, useAction } from "./ui.jsx";
+import { Section, useAction } from "./ui.jsx";
 
 const DEPTHS = [
-  ["auto", "Lo que marqué y, si no, el texto", "What I marked, or else the text"],
-  ["passages", "Solo subrayados y notas", "Only highlights and notes"],
-  ["opening", "El comienzo de cada una", "The opening of each one"],
-  ["full", "Todo el texto que quepa", "As much text as fits"],
+  ["auto", "What I marked, then the text", "Lo que marqué y, si no, el texto"],
+  ["passages", "Only highlights and notes", "Solo subrayados y notas"],
+  ["opening", "The opening of each one", "El comienzo de cada una"],
+  ["full", "As much text as fits", "Todo el texto que quepa"],
 ];
 const SIZES = [2000, 8000, 20000, 60000];
 
 /** The readings of a collection as one text ready to start a chat, with what each reading puts in and what stays out. */
-export default function ContextPack({ collection, notify, onSaved }) {
+export default function ContextPack({ collection, en, notify, onSaved }) {
+  const msg = (english, spanish) => en ? english : spanish;
   const [prompt, setPrompt] = useState(collection.prompt || "");
   const [detail, setDetail] = useState("auto");
   const [budget, setBudget] = useState(8000);
@@ -20,46 +20,79 @@ export default function ContextPack({ collection, notify, onSaved }) {
   const [asked, setAsked] = useState("");
   const [pack, setPack] = useState(null);
   const [error, setError] = useState(false);
-  const [reading, setReading] = useState(false);
   const [run, busy] = useAction(notify);
-  const number = (n) => n.toLocaleString(locale());
+  const number = (n) => n.toLocaleString(en ? "en-US" : "es-ES");
+
   useEffect(() => {
     let alive = true;
     setError(false);
-    api.contextPack({ collection: collection.id, detail, question: asked, budget_tokens: budget }).then((out) => { if (alive) setPack(out); }).catch(() => { if (alive) setError(true); });
+    api.contextPack({ collection: collection.id, detail, question: asked, budget_tokens: budget })
+      .then((out) => { if (alive) setPack(out); }).catch(() => { if (alive) setError(true); });
     return () => { alive = false; };
   }, [collection, detail, asked, budget]);
-  const savePrompt = () => (prompt.trim() === (collection.prompt || "") ? null : run(() => api.editCollection(collection.id, { prompt })).then((out) => { if (out) onSaved(out); }));
-  const copy = () => run(() => navigator.clipboard.writeText(pack.text), L("Copiado", "Copied"));
+
+  const savePrompt = () => prompt.trim() === (collection.prompt || "") ? null
+    : run(() => api.editCollection(collection.id, { prompt })).then((out) => { if (out) onSaved(out); });
+  const copy = () => run(() => navigator.clipboard.writeText(pack.text), msg("Pack copied.", "Paquete copiado."));
   const ask = async () => {
-    const copied = await run(() => navigator.clipboard.writeText(pack.text).then(() => true), L("Copiado: pégalo en el chat o pregunta por esta colección", "Copied: paste it in the chat or ask about this collection"));
+    const copied = await run(() => navigator.clipboard.writeText(pack.text).then(() => true),
+      msg("Pack copied: paste it in the chat, or just ask about this collection.", "Paquete copiado: pégalo en el chat o pregunta por esta colección."));
     if (copied) window.dispatchEvent(new CustomEvent("hoard:copilot-open"));
   };
-  const puts = (item) => [
-    item.chosen && L(`${item.chosen} ${item.chosen === 1 ? "marcado" : "marcados"}`, `${item.chosen} marked`),
-    item.paragraphs && `${item.paragraphs} ${item.matched ? L("párrafos del tema", "paragraphs on the subject") : L("párrafos", "paragraphs")}`,
-    !item.chosen && !item.paragraphs && L("sin texto guardado", "no saved text"), item.cut && L("recortada", "cut"),
-  ].filter(Boolean).join(", ");
+
   return (
-    <Section title={L("Para un chat", "For a chat")}>
-      <div className="form">
-        <Field label={L("Qué debe hacer el asistente", "What the assistant should do")}><textarea className="h-campo" rows={3} data-proposal-path="prompt" value={prompt} onChange={(event) => setPrompt(event.target.value)} onBlur={savePrompt} /></Field>
-        <Field label={L("De cada lectura", "From each reading")}><select className="h-sel" value={detail} onChange={(event) => setDetail(event.target.value)}>{DEPTHS.map(([id, es, en]) => <option key={id} value={id}>{L(es, en)}</option>)}</select></Field>
-        <div className="campos">
-          <Field label={L("Solo lo que hable de", "Only what talks about")}><input className="h-campo" value={question} onChange={(event) => setQuestion(event.target.value)} onBlur={() => setAsked(question.trim())} onKeyDown={(e) => { if (e.key === "Enter") setAsked(question.trim()); }} /></Field>
-          <Field label={L("Tamaño", "Size")}><select className="h-sel" value={budget} onChange={(event) => setBudget(Number(event.target.value))}>{SIZES.map((n) => <option key={n} value={n}>{number(n)} tokens</option>)}</select></Field>
+    <Section className="mb-5" title={msg("Context for a chat", "Contexto para un chat")}>
+      <div className="grid max-w-3xl gap-3">
+        <label className="block">
+          <span className="label">{msg("What the assistant should do with this", "Qué debe hacer el asistente con esto")}</span>
+          <textarea className="field" rows={3} value={prompt} onChange={(event) => setPrompt(event.target.value)} onBlur={savePrompt} />
+        </label>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="min-w-0 max-w-full">
+            <span className="label">{msg("From each reading", "De cada lectura")}</span>
+            <select className="field" value={detail} onChange={(event) => setDetail(event.target.value)}>
+              {DEPTHS.map(([id, english, spanish]) => <option key={id} value={id}>{msg(english, spanish)}</option>)}
+            </select>
+          </label>
+          <label>
+            <span className="label">{msg("Size", "Tamaño")}</span>
+            <select className="field" value={budget} onChange={(event) => setBudget(Number(event.target.value))}>
+              {SIZES.map((n) => <option key={n} value={n}>{number(n)} tokens</option>)}
+            </select>
+          </label>
+          <form className="flex min-w-0 flex-1 items-end gap-2" onSubmit={(event) => { event.preventDefault(); setAsked(question.trim()); }}>
+            <label className="min-w-0 flex-1">
+              <span className="label">{msg("Only what talks about…", "Solo lo que hable de…")}</span>
+              <input className="field" value={question} onChange={(event) => setQuestion(event.target.value)}
+                onBlur={() => setAsked(question.trim())} />
+            </label>
+          </form>
         </div>
-        {error ? <p role="alert" className="mal">{L("No se ha podido montar", "Could not build it")}</p> : !pack ? <p role="status" className="h-carga">{L("Montándolo", "Building it")}</p> : <>
-          <table className="h-tabla paquete"><tbody>{pack.items.map((item) => <tr key={item.id}><td title={item.title}>{item.title}</td><td className="t3 f1">{puts(item)}</td></tr>)}</tbody></table>
-          <div className="fila-w">
-            <button type="button" className="h-btn h-btn-1" disabled={busy} onClick={copy}>{L("Copiar", "Copy")}</button>
-            <button type="button" className="h-btn" disabled={busy} onClick={ask}>{L("Preguntar a Faustus", "Ask Faustus")}</button>
-            <button type="button" className="h-btn h-btn-0" onClick={() => setReading(true)}>{L("Ver el texto", "See the text")}</button>
-            <span className="t3 f1 num" role="status">{number(pack.tokens)} tokens</span>
-          </div>
-        </>}
+        {error ? <p role="alert" className="help">{msg("Could not build the pack.", "No se ha podido montar el paquete.")}</p> : !pack
+          ? <p role="status" className="help">{msg("Building the pack…", "Montando el paquete…")}</p> : <>
+            <p role="status" className="help">
+              {msg(`${number(pack.tokens)} tokens from ${pack.items.length} readings.`, `${number(pack.tokens)} tokens de ${pack.items.length} lecturas.`)}
+            </p>
+            <ul className="help grid gap-1 [overflow-wrap:anywhere]">
+              {pack.items.map((item) => <li key={item.id}>
+                <strong>{item.title}</strong>: {[
+                  item.chosen && msg(`${item.chosen} marked`, `${item.chosen} ${item.chosen === 1 ? "marcado" : "marcados"}`),
+                  item.paragraphs && `${item.paragraphs} ${item.matched ? msg("paragraphs on the subject", "párrafos del tema") : msg("paragraphs", "párrafos")}`,
+                  !item.chosen && !item.paragraphs && msg("no saved text", "sin texto guardado"),
+                  item.cut && msg("cut to fit", "recortada para que quepa"),
+                ].filter(Boolean).join(" · ")}
+              </li>)}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn btn-primary" disabled={busy} onClick={copy}>{msg("Copy for a chat", "Copiar para un chat")}</button>
+              <button type="button" className="btn" disabled={busy} onClick={ask}>{msg("Ask Faustus", "Preguntar a Faustus")}</button>
+            </div>
+            <details>
+              <summary className="btn-link cursor-pointer">{msg("See the text", "Ver el texto")}</summary>
+              <pre className="panel mt-2 max-h-96 overflow-auto whitespace-pre-wrap text-sm [overflow-wrap:anywhere]">{pack.text}</pre>
+            </details>
+          </>}
       </div>
-      {reading && <Dialogo wide title={L("Lo que se lleva el chat", "What the chat gets")} onClose={() => setReading(false)}><pre className="texto-crudo">{pack.text}</pre><div className="h-pie"><button type="button" className="h-btn" onClick={() => setReading(false)}>{L("Cerrar", "Close")}</button></div></Dialogo>}
     </Section>
   );
 }

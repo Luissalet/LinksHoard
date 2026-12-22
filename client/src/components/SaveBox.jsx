@@ -1,56 +1,88 @@
 import React, { useState } from "react";
 import { api } from "../api.js";
-import { L } from "../lang.js";
-import { Dialogo, Field, useAction } from "./ui.jsx";
+import { useAction } from "./ui.jsx";
 import SiteSaver from "./SiteSaver.jsx";
 import PostReader from "./PostReader.jsx";
 
-const split = (text) => text.split(",").map((t) => t.trim()).filter(Boolean);
-
-/** Paste an address and it is saved; its tags appear while there is one. The other ways in (a list, a whole site, a post) open over the page. */
-export default function SaveBox({ notify, mode, onMode, onSaved }) {
+/** Save box at the top of every list page: paste a URL + tags, open the whole-site saver or read a social post. */
+export default function SaveBox({ notify, onSaved }) {
   const [url, setUrl] = useState("");
   const [tags, setTags] = useState("");
+  const [mode, setMode] = useState("");
   const [urls, setUrls] = useState("");
+  const en = document.documentElement.lang.startsWith("en");
   const [run, busy] = useAction(notify);
 
   const submit = async (e) => {
     e.preventDefault();
-    const address = url.trim();
-    if (!address) return;
-    const out = await run(() => api.links.create({ url: /^[a-z]+:/i.test(address) ? address : `https://${address}`, tags: split(tags) }));
+    if (!url.trim()) return;
+    const tagList = tags.split(",").map((t) => t.trim()).filter(Boolean);
+    const out = await run(() => api.links.create({ url: url.trim(), tags: tagList }), null);
     if (out) {
-      notify({ kind: "ok", text: out.existing ? L("Ya la tenías guardada", "You already had it") : L("Guardada", "Saved") });
-      setUrl(""); setTags(""); onSaved?.();
+      notify({ kind: "ok", text: out.existing ? "Ya lo tenías guardado." : "Enlace guardado." });
+      setUrl("");
+      setTags("");
+      onSaved?.();
     }
   };
+
   const importList = async (event) => {
     event.preventDefault();
     if (!urls.trim()) return;
-    const result = await run(() => api.import({ format: "urls", content: urls, tags: split(tags) }));
+    const tagList = tags.split(",").map((tag) => tag.trim()).filter(Boolean);
+    const result = await run(() => api.import({ format: "urls", content: urls, tags: tagList }));
     if (!result) return;
-    if (!result.found) { notify({ kind: "error", text: L("Escribe una dirección válida en cada línea", "Write a valid address on each line") }); return; }
-    notify({ kind: "ok", text: L(`${result.added} guardadas, ${result.skipped} ya estaban`, `${result.added} saved, ${result.skipped} already there`) });
-    setUrls(""); setTags(""); onMode(""); onSaved?.();
+    if (!result.found) {
+      notify({ kind: "error", text: en ? "Enter a valid address on each line." : "Escribe una dirección válida en cada línea." });
+      return;
+    }
+    notify({ kind: "ok", text: en
+      ? `Saved: ${result.added}. Already in the library: ${result.skipped}.`
+      : `Guardados: ${result.added}. Ya estaban en la biblioteca: ${result.skipped}.` });
+    setUrls("");
+    setTags("");
+    setMode("");
+    onSaved?.();
   };
-  const close = () => onMode("");
+
+  if (mode === "list") return (
+    <form className="panel mb-5 grid gap-2" onSubmit={importList}>
+      <label className="block">
+        <span className="label">{en ? "Paste one address per line" : "Pega una dirección por línea"}</span>
+        <textarea className="field" rows={4} value={urls} onChange={(event) => setUrls(event.target.value)} />
+      </label>
+      <label className="block">
+        <span className="label">{en ? "Tags" : "Etiquetas"}</span>
+        <input className="field" value={tags} onChange={(event) => setTags(event.target.value)} />
+      </label>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" className="btn btn-primary" disabled={busy || !urls.trim()}>{en ? "Save links" : "Guardar enlaces"}</button>
+        <button type="button" className="btn" onClick={() => setMode("")}>{en ? "Back" : "Volver"}</button>
+      </div>
+    </form>
+  );
+
+  if (mode === "site") return <SiteSaver notify={notify} initialUrl={url} onSaved={onSaved} onClose={() => setMode("")} />;
+  if (mode === "post") return <PostReader notify={notify} initialUrl={url} onSaved={onSaved} onClose={() => setMode("")} />;
 
   return (
-    <>
-      <form onSubmit={submit} className={`guardar ${url.trim() ? "abierto" : ""}`}>
-        <input className="h-campo" data-save="" type="text" inputMode="url" placeholder={L("Pegar una dirección", "Paste an address")} aria-label={L("Dirección que guardar", "Address to save")} value={url} onChange={(e) => setUrl(e.target.value)} />
-        {url.trim() && <input className="h-campo etiquetas-c" placeholder={L("Etiquetas", "Tags")} aria-label={L("Etiquetas, separadas por comas", "Tags, separated by commas")} value={tags} onChange={(e) => setTags(e.target.value)} />}
-        <button type="submit" className={`h-btn ${url.trim() ? "h-btn-1" : ""}`} disabled={busy || !url.trim()}>{L("Guardar", "Save")}</button>
-      </form>
-      {mode === "list" && <Dialogo title={L("Guardar una lista", "Save a list")} onClose={close}>
-        <form onSubmit={importList} className="form">
-          <Field label={L("Una dirección por línea", "One address per line")}><textarea className="h-campo" rows={7} value={urls} autoFocus onChange={(event) => setUrls(event.target.value)} /></Field>
-          <Field label={L("Etiquetas", "Tags")}><input className="h-campo" value={tags} onChange={(event) => setTags(event.target.value)} /></Field>
-          <div className="h-pie"><button type="button" className="h-btn" onClick={close}>{L("Cancelar", "Cancel")}</button><button type="submit" className="h-btn h-btn-1" disabled={busy || !urls.trim()}>{L("Guardar enlaces", "Save links")}</button></div>
-        </form>
-      </Dialogo>}
-      {mode === "site" && <Dialogo wide title={L("Guardar un sitio completo", "Save a whole site")} onClose={close}><SiteSaver notify={notify} initialUrl={url} onSaved={onSaved} onClose={close} /></Dialogo>}
-      {mode === "post" && <Dialogo wide title={L("Leer una publicación", "Read a post")} onClose={close}><PostReader notify={notify} initialUrl={url} onSaved={onSaved} onClose={close} /></Dialogo>}
-    </>
+    <form onSubmit={submit} className="panel mb-5 grid gap-2 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_auto] sm:items-end">
+      <label className="block">
+        <span className="label">Pegar URL</span>
+        <input className="field" type="url" required placeholder="https://ejemplo.com/articulo" value={url} onChange={(e) => setUrl(e.target.value)} />
+      </label>
+      <label className="block">
+        <span className="label">Etiquetas</span>
+        <input className="field" placeholder="lectura, ia" value={tags} onChange={(e) => setTags(e.target.value)} />
+      </label>
+      <button type="submit" className="btn btn-primary" disabled={busy}>Guardar</button>
+      <div className="col-span-full flex flex-wrap gap-2">
+        <button type="button" className="btn" onClick={() => { if (!urls && url) setUrls(url); setMode("list"); }}>
+          {en ? "Save a list" : "Guardar una lista"}
+        </button>
+        <button type="button" className="btn" onClick={() => setMode("site")}>Guardar sitio completo</button>
+        <button type="button" className="btn" onClick={() => setMode("post")}>Leer post</button>
+      </div>
+    </form>
   );
 }

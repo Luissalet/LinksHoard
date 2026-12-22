@@ -1,12 +1,11 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { api } from "./api.js";
 import { installAppDock } from "./app-dock.js";
-import { Menu, Toast } from "./components/ui.jsx";
-import { Ic } from "./components/icons.jsx";
-import { L } from "./lang.js";
-import { toggleTheme } from "./theme.js";
-import { installLinksGestures, openPalette } from "./gestures.js";
-import Biblioteca from "./pages/Biblioteca.jsx";
+import { Toast } from "./components/ui.jsx";
+import Bandeja from "./pages/Bandeja.jsx";
+import Todo from "./pages/Todo.jsx";
+import Archivados from "./pages/Archivados.jsx";
+import Favoritos from "./pages/Favoritos.jsx";
 import Reader from "./pages/Reader.jsx";
 import ReaderStatus from "./components/ReaderStatus.jsx";
 import Collections from "./pages/Collections.jsx";
@@ -20,28 +19,20 @@ import Escuchar from "./pages/Escuchar.jsx";
 import { ListenProvider, ListenBar } from "./listen.jsx";
 import { linksContext, viewFields, COPILOT_CONTEXT, COPILOT_REFRESH } from "./hoard-copilot.js";
 
-const library = (path) => function Library() { return <Biblioteca view={path} />; };
-const GROUPS = [
-  [
-    { path: "bandeja", label: ["Bandeja", "Inbox"], icon: "bandeja", component: library("bandeja") },
-    { path: "todo", label: ["Todo", "All"], icon: "todo", component: library("todo") },
-    { path: "favoritos", label: ["Favoritos", "Favourites"], icon: "estrella", component: library("favoritos") },
-    { path: "archivados", label: ["Archivados", "Archived"], icon: "archivo", component: library("archivados") },
-  ],
-  [
-    { path: "subrayados", label: ["Subrayados", "Highlights"], icon: "subrayado", component: Highlights },
-    { path: "colecciones", label: ["Colecciones", "Collections"], icon: "coleccion", component: Collections },
-    { path: "vigia", label: ["Vigía", "Watching"], icon: "vigia", component: Vigia },
-  ],
-  [
-    { path: "escuchar", label: ["Escuchar", "Listen"], icon: "escuchar", component: Escuchar },
-    { path: "videos", label: ["Vídeos", "Videos"], icon: "video", component: Videos },
-    { path: "descargas", label: ["Descargas", "Downloads"], icon: "bajar", component: Descargas },
-    { path: "sentidos", label: ["Sentidos", "Senses"], icon: "audio", component: Sentidos },
-  ],
+const PAGES = [
+  { path: "bandeja", label: "Bandeja", icon: "M4 4h16v6H4zM4 14h16v6H4z", component: Bandeja },
+  { path: "todo", label: "Todo", icon: "M4 6h16M4 12h16M4 18h16", component: Todo },
+  { path: "archivados", label: "Archivados", icon: "M3 5h18v4H3zM5 9v10h14V9M10 13h4", component: Archivados },
+  { path: "favoritos", label: "Favoritos", icon: "M12 4l2.5 5.5L20 10l-4 4 1 6-5-3-5 3 1-6-4-4 5.5-.5z", component: Favoritos },
+  { path: "colecciones", label: "Colecciones", labelEn: "Collections", icon: "M4 5h6l2 2h8v12H4z", component: Collections },
+  { path: "subrayados", label: "Subrayados", labelEn: "Highlights", icon: "M5 18h14M5 14l9-9 4 4-9 9H5z", component: Highlights },
+  { path: "vigia", label: "Vigía", icon: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z", component: Vigia },
+  { path: "descargas", label: "Descargas", icon: "M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14", component: Descargas },
+  { path: "escuchar", label: "Escuchar", icon: "M4 14v-2a8 8 0 0116 0v2M4 14h3v6H5a1 1 0 01-1-1zM20 14h-3v6h2a1 1 0 001-1z", component: Escuchar },
+  { path: "videos", label: "Vídeos", icon: "M4 6h12v12H4zM16 10l4-2v8l-4-2", component: Videos },
+  { path: "sentidos", label: "Sentidos", icon: "M4 12h2l2-6 3 12 3-9 2 3h4", component: Sentidos },
+  { path: "ajustes", label: "Ajustes", icon: "M12 8a4 4 0 100 8 4 4 0 000-8zM4 12h2m12 0h2M12 4v2m0 12v2", component: Ajustes },
 ];
-const PAGES = [...GROUPS.flat(), { path: "ajustes", label: ["Ajustes", "Settings"], icon: "ajustes", component: Ajustes }];
-const MOBILE = ["bandeja", "subrayados", "vigia"];
 
 const AppContext = createContext(null);
 export const useApp = () => useContext(AppContext);
@@ -55,6 +46,14 @@ function useHashRoute() {
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
   return route;
+}
+
+function Icon({ d }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={d} />
+    </svg>
+  );
 }
 
 /** #/highlight/<id> (what a hoard://links/highlight/<id> URI opens): finds the highlight's link and opens its reader on it. */
@@ -108,8 +107,7 @@ export default function App() {
     return () => { if (window.hoardCopilot === adapter) delete window.hoardCopilot; };
   }, [refresh]);
 
-  const notify = useCallback((message) => setToast(typeof message === "string" ? { kind: "error", text: message } : message), []);
-  useEffect(() => { installLinksGestures(notify, refresh); }, [notify, refresh]);
+  const notify = useCallback((message) => setToast(message), []);
   const value = useMemo(() => ({ ...(state || {}), ready: !!state, refresh, notify }), [state, refresh, notify]);
 
   const readerMatch = route.match(/^link\/([^?]+)(?:\?(.*))?$/);
@@ -118,62 +116,51 @@ export default function App() {
   const collectionMatch = route.match(/^colecciones\/([^?]+)(?:\?.*)?$/);
   const page = PAGES.find((p) => p.path === (collectionMatch ? "colecciones" : route.split("?")[0])) || PAGES[0];
   const Component = readerMatch ? Reader : highlightMatch ? HighlightJump : page.component;
-  // a page being read belongs to the section it was opened from
-  const from = readerQuery.get("from")?.match(/^#\/([a-z]+)/)?.[1];
-  const activePath = readerMatch || highlightMatch ? from || "" : page.path;
-  const tag = !readerMatch && new URLSearchParams(route.split("?")[1] || "").get("tag");
-  const count = { bandeja: state?.stats?.unread, vigia: (state?.watches?.unread || 0) + (state?.changed || 0) };
+  const activePath = readerMatch || highlightMatch ? null : page.path;
 
   return (
     <AppContext.Provider value={value}>
       <ListenProvider notify={notify}>
-      <div className="h-app" data-sin="inspector">
-        <header className="h-barra h-arriba">
-          <a className="marca" href="#/bandeja"><i className="h-canal" />Links</a>
-          <button type="button" className="h-btn hacer" onClick={openPalette} aria-label={L("Buscar o hacer", "Search or do")}>
-            <Ic n="buscar" /><span className="crece">{L("Buscar o hacer", "Search or do")}</span><kbd className="h-tecl">Ctrl K</kbd>
-          </button>
-          <button type="button" className="h-btn h-btn-0 h-btn-i" onClick={toggleTheme} title={L("Claro u oscuro", "Light or dark")} aria-label={L("Claro u oscuro", "Light or dark")}><Ic n="tema" /></button>
-          <a href="#/ajustes" className="h-btn h-btn-0 h-btn-i" aria-current={activePath === "ajustes" ? "page" : undefined} title={L("Ajustes", "Settings")} aria-label={L("Ajustes", "Settings")}><Ic n="ajustes" /></a>
-        </header>
-        <aside className="h-lateral h-panel">
-          <nav aria-label={L("Secciones", "Sections")}>
-            {GROUPS.map((pages, i) => <div key={i} className="grupo">
-              {pages.map((p) => (
-                <a key={p.path} href={`#/${p.path}`} className="h-fila" aria-current={p.path === activePath && !tag ? "true" : undefined}>
-                  <Ic n={p.icon} /><span className="h-crece">{L(...p.label)}</span>
-                  {count[p.path] > 0 && <small className={p.path === "vigia" ? "aqui" : ""}>{count[p.path]}</small>}
-                </a>
-              ))}
-            </div>)}
+      <div className="min-h-dvh md:grid md:grid-cols-[224px_minmax(0,1fr)]">
+        <aside className="sticky top-0 z-10 border-b md:h-dvh md:border-b-0 md:border-r" style={{ background: "var(--sidebar)", borderColor: "var(--line)" }}>
+          <div className="flex items-center gap-2 px-4 py-3 md:px-5 md:py-5">
+            <img src="/icon-192.png" alt="" className="h-8 w-8 rounded-md" width="32" height="32" />
+            <div className="leading-tight">
+              <div className="text-[15px] font-semibold">Links Hoard</div>
+              <div className="help text-[11px]">Bandeja de lectura</div>
+            </div>
+          </div>
+          <nav aria-label="Secciones" className="flex gap-1 overflow-x-auto px-3 pb-2 md:flex-col md:px-3">
+            {PAGES.map((p) => (
+              <a key={p.path} href={`#/${p.path}`} className="nav-link shrink-0 text-[13px]" aria-current={p.path === activePath ? "page" : undefined}>
+                <Icon d={p.icon} />
+                {document.documentElement.lang.startsWith("en") ? p.labelEn || p.label : p.label}
+                {p.path === "bandeja" && state?.stats?.unread > 0 && <span className="help ml-auto text-[11px]">{state.stats.unread}</span>}
+              </a>
+            ))}
           </nav>
           {state?.tags?.length > 0 && (
-            <div className="grupo" role="group" aria-label={L("Filtrar por etiqueta", "Filter by tag")}>
-              <h3>{L("Etiquetas", "Tags")}</h3>
-              {state.tags.map((t) => (
-                <a key={t.tag} href={tag === t.tag ? "#/todo" : `#/todo?tag=${encodeURIComponent(t.tag)}`} className="h-fila" aria-current={tag === t.tag ? "true" : undefined}><span className="h-crece">{t.tag}</span><small>{t.count}</small></a>
-              ))}
+            <div className="hidden px-5 py-3 md:block">
+              <div className="label mb-2">Etiquetas</div>
+              <div className="flex flex-wrap gap-1.5">
+                {state.tags.slice(0, 12).map((t) => (
+                  <a key={t.tag} href={`#/todo?tag=${encodeURIComponent(t.tag)}`} className="chip hover:opacity-80">{t.tag} · {t.count}</a>
+                ))}
+              </div>
             </div>
           )}
         </aside>
-        <main className="h-centro">
+        <main className="min-w-0">
           {error && (
-            <div className="h-aviso" role="alert"><span className="h-crece">{L("No se ha podido cargar el estado", "Could not load the state")}: {error}</span><button type="button" className="h-btn h-btn-0 h-btn-s" onClick={refresh}>{L("Reintentar", "Retry")}</button></div>
+            <div className="m-4 rounded-md border p-4 text-[13px]" style={{ background: "var(--danger-bg)", color: "var(--danger-ink)", borderColor: "var(--danger-line)" }} role="alert">
+              No se pudo cargar el estado: {error}. <button type="button" className="btn-link" onClick={refresh}>Reintentar</button>
+            </div>
           )}
-          {state ? <Component key={readerMatch?.[1] || route.split("?")[0]} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")} fromFamily={readerQuery.get("family") === "1"} returnTo={readerQuery.get("from")} translationLang={readerQuery.get("translation")} openPanel={readerQuery.get("panel")}
-            highlightId={highlightMatch ? highlightMatch[1] : readerQuery.get("highlight")} segment={readerQuery.get("segment")} startAt={readerQuery.get("t")} collectionId={collectionMatch?.[1]} /> : !error && <p className="h-vacio">{L("Cargando", "Loading")}</p>}
-          <ListenBar />
+          {state ? <Component key={readerMatch?.[1] || route} linkId={readerMatch?.[1]} paragraphId={readerQuery.get("paragraph")} sourceVersion={readerQuery.get("version")} foldLevel={readerQuery.get("fold")} fromFamily={readerQuery.get("family") === "1"} returnTo={readerQuery.get("from")} translationLang={readerQuery.get("translation")}
+            highlightId={highlightMatch ? highlightMatch[1] : readerQuery.get("highlight")} segment={readerQuery.get("segment")} collectionId={collectionMatch?.[1]} /> : !error && <p className="help p-8">Cargando…</p>}
         </main>
-        <footer className="h-estado h-barra h-abajo">
-          {state && <span>{state.stats.total} {L("guardados", "saved")}</span>}
-          {state?.stats?.unread > 0 && <a href="#/bandeja">{state.stats.unread} {L("sin leer", "unread")}</a>}
-          {state?.changed > 0 && <a href="#/vigia" className="aqui">{state.changed === 1 ? L("1 página ha cambiado", "1 page has changed") : L(`${state.changed} páginas han cambiado`, `${state.changed} pages have changed`)}</a>}
-        </footer>
-        <nav className="nav-m h-barra h-abajo" aria-label={L("Secciones", "Sections")}>
-          {MOBILE.map((path) => PAGES.find((p) => p.path === path)).map((p) => <a key={p.path} href={`#/${p.path}`} aria-current={p.path === activePath ? "page" : undefined}><Ic n={p.icon} />{L(...p.label)}</a>)}
-          <Menu className="" label={L("Más", "More")} items={PAGES.filter((p) => !MOBILE.includes(p.path) && p.path !== "ajustes").map((p) => ({ label: L(...p.label), icon: p.icon, onSelect: () => { window.location.hash = `#/${p.path}`; } }))}><Ic n="puntos" />{L("Más", "More")}</Menu>
-        </nav>
       </div>
+      <ListenBar />
       </ListenProvider>
       <Toast message={toast} onClose={() => setToast(null)} />
     </AppContext.Provider>

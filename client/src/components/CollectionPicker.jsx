@@ -1,32 +1,53 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
-import { L } from "../lang.js";
-import { useAction } from "./ui.jsx";
-import { Ic } from "./icons.jsx";
+import { Section, useAction } from "./ui.jsx";
 
-/** Puts the page in a collection that exists, or in a new one. */
-export default function CollectionPicker({ linkId, notify, onClose }) {
+export default function CollectionPicker({ linkId, en, notify }) {
   const [items, setItems] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [id, setId] = useState("");
   const [name, setName] = useState("");
+  const [added, setAdded] = useState(null);
   const [run, busy] = useAction(notify);
-  const load = () => { setFailed(false); api.collections().then((out) => setItems(out.items)).catch(() => setFailed(true)); };
-  useEffect(load, []);
-  const add = async (id) => {
-    const out = await run(async () => { const collection = id ? { id } : await api.createCollection({ name }); return api.changeCollection(collection.id, linkId, "add"); });
-    if (!out) return;
-    notify({ kind: "ok", text: L(`En «${out.name}»`, `In “${out.name}”`), undo: () => api.changeCollection(out.id, linkId, "remove") });
-    onClose();
+  const msg = (english, spanish) => en ? english : spanish;
+  const load = () => {
+    setFailed(false);
+    api.collections().then((out) => setItems(out.items)).catch(() => setFailed(true));
   };
-  if (failed) return <p role="alert">{L("No se han podido cargar las colecciones", "Could not load the collections")} <button type="button" className="enl" onClick={load}>{L("Reintentar", "Retry")}</button></p>;
-  if (!items) return <p className="h-carga" role="status">{L("Cargando", "Loading")}</p>;
+  useEffect(load, []);
   return (
-    <>
-      {items.length > 0 && <ul className="elegir">{items.map((item) => <li key={item.id}><button type="button" className="h-fila" disabled={busy} onClick={() => add(item.id)}><Ic n="coleccion" /><span className="h-crece">{item.name}</span><small>{item.count}</small></button></li>)}</ul>}
-      <form className="fila mt-3" onSubmit={(event) => { event.preventDefault(); if (name.trim()) add(null); }}>
-        <input className="h-campo" autoFocus={!items.length} placeholder={L("Nueva colección", "New collection")} aria-label={L("Nombre de la colección", "Collection name")} value={name} onChange={(event) => setName(event.target.value)} />
-        <button type="submit" className="h-btn h-btn-1" disabled={busy || !name.trim()}>{L("Crear y añadir", "Create and add")}</button>
-      </form>
-    </>
+    <Section className="mb-5" title={msg("Add to collection", "Añadir a colección")}>
+      {failed ? <p className="help flex flex-wrap gap-2" role="alert">
+        {msg("Could not load collections.", "No se han podido cargar las colecciones.")}
+        <button type="button" className="btn-link" onClick={load}>{msg("Retry", "Reintentar")}</button>
+      </p> : items === null ? <p className="help" role="status">{msg("Loading collections…", "Cargando colecciones…")}</p> : (
+        <form className="flex flex-wrap items-end gap-2" onSubmit={async (event) => {
+          event.preventDefault();
+          const out = await run(async () => {
+            const collection = id ? items.find((item) => item.id === id) : await api.createCollection({ name });
+            if (!id) setItems((previous) => [collection, ...previous]);
+            setId(collection.id);
+            return api.changeCollection(collection.id, linkId, "add");
+          });
+          if (out) { setAdded(out); setName(""); }
+        }}>
+          {items.length > 0 && <label className="block min-w-0">
+            <span className="label">{msg("Collection", "Colección")}</span>
+            <select className="field max-w-full" value={id} onChange={(event) => { setId(event.target.value); setAdded(null); }}>
+              <option value="">{msg("New collection", "Nueva colección")}</option>
+              {items.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            </select>
+          </label>}
+          {!id && <label className="block min-w-0">
+            <span className="label">{msg("Collection name", "Nombre de la colección")}</span>
+            <input className="field" value={name} onChange={(event) => setName(event.target.value)} />
+          </label>}
+          <button type="submit" className="btn btn-primary" disabled={busy || (!id && !name.trim())}>{msg("Add reading", "Añadir lectura")}</button>
+        </form>
+      )}
+      {added && <p className="help mt-2" role="status">
+        {msg("Reading added. ", "Lectura añadida. ")}<a className="btn-link" href={added.path}>{msg("Open collection", "Abrir colección")}</a>
+      </p>}
+    </Section>
   );
 }

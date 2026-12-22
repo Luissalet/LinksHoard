@@ -1,145 +1,120 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
-import { L, locale } from "../lang.js";
-import { ConfirmDialog, Dialogo, Empty, Field, Menu, Page, Section, useAction } from "../components/ui.jsx";
-import { Ic } from "../components/icons.jsx";
-import { asThing } from "../gestures.js";
+import { Page, Section, Field, Empty, useAction } from "../components/ui.jsx";
 import { useCopilotRefresh } from "../useCopilotRefresh.js";
 
-const KIND = { feed: ["Canal", "Feed"], github: ["GitHub", "GitHub"], page: ["Página", "Page"], list: ["Lista", "List"] };
-const when = (iso) => (iso ? new Date(iso).toLocaleString(locale(), { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : L("nunca", "never"));
-const every = (min) => (min % 1440 === 0 ? (min === 1440 ? L("cada día", "every day") : L(`cada ${min / 1440} días`, `every ${min / 1440} days`)) : min % 60 === 0 ? (min === 60 ? L("cada hora", "every hour") : L(`cada ${min / 60} h`, `every ${min / 60} h`)) : L(`cada ${min} min`, `every ${min} min`));
-const cut = (text, n = 170) => (text.length > n ? `${text.slice(0, n).trimEnd()}…` : text);
+const KIND_LABEL = { feed: "Feed", github: "GitHub", page: "Página", list: "Lista" };
+const when = (iso) => (iso ? new Date(iso).toLocaleString("es-ES", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) : "nunca");
 
-/** The first change of a page, short enough for a list: what left and what came. */
-function Primero({ change }) {
-  if (!change) return null;
-  if (change.kind !== "edit") return change.kind === "add" ? <ins>{cut(change.text)}</ins> : <del>{cut(change.text)}</del>;
-  const at = change.parts.findIndex(([kind]) => kind !== "same");
-  const from = Math.max(0, at - 1);
-  return <>{change.parts.slice(from, from + 7).map(([kind, text], i) => (kind === "same" ? <span key={i}>{i === 0 && text.length > 50 ? `…${text.slice(-50)}` : cut(text, 90)}</span> : kind === "del" ? <del key={i}>{cut(text, 80)}</del> : <ins key={i}>{cut(text, 80)}</ins>))}</>;
-}
-
-function Seguir({ onClose, onAdded, notify, initial }) {
-  const [form, setForm] = useState({ url: "", kind: "auto", every_min: 60, tags: "", auto_save: true, github: "releases", selector: "", pages: 3, ...initial });
-  const [preview, setPreview] = useState(null);
-  const [run, busy] = useAction(notify);
-  const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === "checkbox" ? e.target.checked : e.target.value });
-  const tryList = async () => {
-    const out = await run(() => api.watches.listPreview({ url: form.url.trim(), selector: form.selector.trim(), pages: Number(form.pages) || 1 }));
-    if (out) { setPreview(out); if (!form.selector.trim()) setForm((f) => ({ ...f, selector: out.selector })); }
-  };
-  const add = async (e) => {
-    e.preventDefault();
-    const tags = form.tags.split(",").map((t) => t.trim()).filter(Boolean);
-    const out = await run(() => api.watches.add({ ...form, url: form.url.trim(), tags, every_min: Number(form.every_min) || 60, pages: Number(form.pages) || 3 }), L("Siguiéndolo", "Following it"));
-    if (out) { onAdded(); onClose(); }
-  };
-  return (
-    <Dialogo wide title={L("Seguir algo nuevo", "Follow something new")} onClose={onClose}>
-      <form onSubmit={add} className="seguir">
-        <Field label={L("Un canal RSS, un repositorio de GitHub o cualquier página", "An RSS feed, a GitHub repository or any page")}><input className="h-campo" autoFocus required value={form.url} onChange={set("url")} placeholder="https://" /></Field>
-        <div className="campos">
-          <Field label={L("Qué es", "What it is")}><select className="h-sel" value={form.kind} onChange={set("kind")}>
-            <option value="auto">{L("Que lo averigüe", "Work it out")}</option><option value="feed">{L("Canal", "Feed")}</option><option value="github">GitHub</option><option value="page">{L("Página, sus cambios", "Page, its changes")}</option><option value="list">{L("Lista, cada entrada", "List, each entry")}</option></select></Field>
-          <Field label={L("Cada cuántos minutos", "Every how many minutes")}><input className="h-campo" type="number" min="5" value={form.every_min} onChange={set("every_min")} /></Field>
-          <Field label={L("Etiquetas", "Tags")}><input className="h-campo" value={form.tags} onChange={set("tags")} /></Field>
-          {(form.kind === "github" || /github\.com\//.test(form.url)) && <Field label={L("De GitHub", "From GitHub")}><select className="h-sel" value={form.github} onChange={set("github")}><option value="releases">Releases</option><option value="tags">Tags</option><option value="commits">Commits</option></select></Field>}
-          {form.kind === "list" && <>
-            <Field label={L("Selector, vacío lo busca solo", "Selector, empty finds it")}><input className="h-campo" data-testid="list-selector" value={form.selector} onChange={set("selector")} placeholder="ul.results > li" /></Field>
-            <Field label={L("Páginas a seguir", "Pages to follow")}><input className="h-campo" data-testid="list-pages" type="number" min="1" max="10" value={form.pages} onChange={set("pages")} /></Field>
-            <button type="button" className="h-btn" data-testid="list-try" onClick={tryList} disabled={busy || !form.url.trim()}>{L("Probar", "Try")}</button>
-          </>}
-        </div>
-        <label className="fila"><input type="checkbox" className="h-int" checked={form.auto_save} onChange={set("auto_save")} />{L("Guardar cada novedad en la biblioteca", "Save each new thing in the library")}</label>
-        {form.kind === "list" && preview && <div data-testid="list-preview" className="elegir">
-          <p className="t3 f1">{L(`${preview.count} entradas en ${preview.pages.length} páginas`, `${preview.count} entries in ${preview.pages.length} pages`)}, <code>{preview.selector}</code>{preview.error ? `. ${preview.error}` : ""}</p>
-          <ol>{preview.items.map((it) => <li key={it.url} className="h-linea"><a className="enl crece" href={it.url} target="_blank" rel="noreferrer">{it.title || it.url}</a>{it.summary && <span className="t3 f1 corta" style={{ maxWidth: 220 }}>{it.summary}</span>}</li>)}</ol>
-        </div>}
-        <div className="h-pie"><button type="button" className="h-btn" onClick={onClose}>{L("Cancelar", "Cancel")}</button><button type="submit" className="h-btn h-btn-1" disabled={busy || !form.url.trim()}>{busy ? L("Mirándolo", "Looking at it") : L("Seguir", "Follow")}</button></div>
-      </form>
-    </Dialogo>
-  );
-}
-
-/** What is new in everything that is followed, the saved pages that say something else now, and the list of what is followed. */
 export default function Vigia() {
   const { notify, refresh } = useApp();
   const [data, setData] = useState(null);
-  const [items, setItems] = useState(null);
-  const [pages, setPages] = useState([]);
+  const [items, setItems] = useState([]);
   const [showSeen, setShowSeen] = useState(false);
-  const [adding, setAdding] = useState(false);
-  const [removing, setRemoving] = useState(null);
+  const [form, setForm] = useState({ url: "", kind: "auto", every_min: 60, tags: "", auto_save: true, github: "releases", selector: "", pages: 3 });
+  const [preview, setPreview] = useState(null);
   const [run, busy] = useAction(notify);
+  const tryList = async () => {
+    if (!form.url.trim()) return;
+    const out = await run(() => api.watches.listPreview({ url: form.url.trim(), selector: form.selector.trim(), pages: Number(form.pages) || 1 }));
+    if (out) { setPreview(out); if (!form.selector.trim()) setForm((f) => ({ ...f, selector: out.selector })); }
+  };
+
   const load = useCallback(async () => {
     try {
-      const [w, it, changed] = await Promise.all([api.watches.list(), api.watches.items({ unread: showSeen ? "0" : "1", limit: 100 }), api.changedPages()]);
-      setData(w); setItems(it.items); setPages(changed.pages);
-    } catch (e) { notify({ kind: "error", text: e.message }); }
+      const [w, it] = await Promise.all([api.watches.list(), api.watches.items({ unread: showSeen ? "0" : "1", limit: 100 })]);
+      setData(w); setItems(it.items);
+    } catch (e) { notify(e.message); }
   }, [showSeen, notify]);
   useEffect(() => { load(); }, [load]);
   useCopilotRefresh(load);
-  const check = async (id) => { const out = await run(() => (id ? api.watches.check(id) : api.watches.checkDue())); if (!out) return; const found = (out.results || [out]).reduce((n, r) => n + (r.new_items?.length || 0), 0); notify({ kind: "ok", text: found ? (found === 1 ? L("1 novedad", "1 new thing") : L(`${found} novedades`, `${found} new things`)) : L("Nada nuevo", "Nothing new") }); load(); refresh(); };
+
+  const add = async (e) => {
+    e.preventDefault();
+    if (!form.url.trim()) return;
+    const tags = form.tags.split(",").map((t) => t.trim()).filter(Boolean);
+    const out = await run(() => api.watches.add({ ...form, tags, every_min: Number(form.every_min) || 60, pages: Number(form.pages) || 3 }), "Vigilancia añadida.");
+    if (out) { setForm({ ...form, url: "", tags: "", selector: "" }); setPreview(null); load(); refresh(); }
+  };
+  const check = async (id) => { const out = await run(() => (id ? api.watches.check(id) : api.watches.checkDue()), "Comprobado."); if (out) { load(); refresh(); } };
   const toggle = async (w) => { await run(() => api.watches.update(w.id, { enabled: !w.enabled })); load(); };
-  const remove = async () => { const w = removing; setRemoving(null); await run(() => api.watches.remove(w.id), L("Ya no se sigue", "No longer followed")); load(); refresh(); };
-  const dismiss = async (item) => { await run(() => api.watches.dismiss(item.id, !item.dismissed)); load(); refresh(); };
-  const seeAll = async () => { const seen = items.filter((i) => !i.dismissed); await run(() => Promise.all(seen.map((i) => api.watches.dismiss(i.id)))); load(); refresh(); };
-  const keep = async (p) => { if (await run(() => api.links.changePage(p.link_id, { action: "keep" }), L("Te quedas con tu copia", "Your copy stays"))) { load(); refresh(); } };
-  const nameOf = (id) => data?.watches.find((w) => w.id === id)?.name || "";
-  // the change of a page that is saved is told above, with its words; here only what is not
-  const news = (items || []).filter((it) => !(it.guid || "").startsWith("change:") || !pages.some((p) => p.url === it.url));
+  const remove = async (w) => { if (!confirm(`¿Dejar de seguir «${w.name || w.url}»? Sus enlaces guardados se quedan.`)) return; await run(() => api.watches.remove(w.id), "Vigilancia quitada."); load(); };
+  const dismiss = async (item) => { await run(() => api.watches.dismiss(item.id, !item.dismissed)); load(); };
 
   return (
-    <Page title={L("Vigía", "Watching")} actions={<>
-      <button type="button" className="h-btn" onClick={() => check(null)} disabled={busy}>{L("Mirar ahora", "Look now")}</button>
-      <button type="button" className="h-btn h-btn-1" onClick={() => setAdding(true)}>{L("Seguir algo", "Follow something")}</button></>}>
-      <div className="dos-col">
-        <div>
-          {pages.length > 0 && <Section title={L("Han cambiado", "They have changed")}>
-            <ul>{pages.map((p) => (
-              <li key={p.link_id} className="h-linea cambio-l" {...asThing("link", p.link_id, p.title, "page")} tabIndex={0} onClick={(e) => { if (!e.target.closest("button,a")) window.location.hash = `#/link/${p.link_id}?panel=cambios&from=%23%2Fvigia`; }}>
-                <Ic n="page" /><div className="crece">
-                  <a className="medio" href={`#/link/${p.link_id}?panel=cambios&from=%23%2Fvigia`}>{p.title}</a>
-                  <p className="antes t2"><Primero change={p.first} /></p>
-                  <span className="t3 f1">{when(p.at)}{p.changes > 1 ? L(`, ${p.changes} cambios`, `, ${p.changes} changes`) : ""}{p.highlights_lost ? <span className="aqui">{p.highlights_lost === 1 ? L(", se pierde un subrayado", ", one highlight is lost") : L(`, se pierden ${p.highlights_lost} subrayados`, `, ${p.highlights_lost} highlights are lost`)}</span> : ""}</span>
-                </div>
-                <button type="button" className="h-btn h-btn-0 h-btn-s asoma" onClick={() => keep(p)}>{L("Quedarme con la mía", "Keep mine")}</button>
-              </li>))}</ul>
-          </Section>}
-          <Section title={L("Novedades", "New")} aside={<>
-            {news.some((i) => !i.dismissed) && <button type="button" className="h-btn h-btn-0 h-btn-s" disabled={busy} onClick={seeAll}>{L("Todo visto", "All seen")}</button>}
-            <label className="fila f1 t2"><input type="checkbox" className="h-cas" checked={showSeen} onChange={(e) => setShowSeen(e.target.checked)} />{L("También lo visto", "Seen ones too")}</label></>}>
-            {items && news.length === 0 && <Empty text={L("Nada nuevo", "Nothing new")} />}
-            <ul>{news.map((it) => (
-              <li key={it.id} className={`h-linea ${it.dismissed ? "leida" : ""}`} {...(it.link_id ? { ...asThing("link", it.link_id, it.title || it.url, "page"), tabIndex: 0 } : {})}>
-                <Ic n="page" /><div className="crece">
-                  {it.link_id ? <a className="medio" href={`#/link/${it.link_id}?from=%23%2Fvigia`}>{it.title || it.url}</a> : it.url ? <a className="medio" href={it.url} target="_blank" rel="noreferrer">{it.title || it.url}</a> : <span className="medio">{it.title}</span>}
-                  {it.summary && <p className="t2 dos">{it.summary}</p>}
-                  <span className="t3 f1">{[nameOf(it.watch_id), when(it.published_at || it.seen_at)].filter(Boolean).join(", ")}</span>
-                </div>
-                <button type="button" className="h-btn h-btn-0 h-btn-s asoma" onClick={() => dismiss(it)}>{it.dismissed ? L("Sin ver", "Unseen") : L("Visto", "Seen")}</button>
-              </li>))}</ul>
-          </Section>
-        </div>
-        <Section title={L("Lo que sigues", "What you follow")} aside={data && <span className="t3 f1 num">{data.stats.enabled < data.stats.watches ? `${data.stats.enabled}/${data.stats.watches}` : data.stats.watches}</span>}>
-          {data?.watches.length === 0 && <Empty text={L("Nada todavía", "Nothing yet")} />}
-          <ul>{data?.watches.map((w) => (
-            <li key={w.id} className="h-linea" style={w.enabled ? undefined : { opacity: .6 }}>
-              <div className="crece"><a className="corta block medio" href={w.source_url || w.url} target="_blank" rel="noreferrer" title={w.url}>{w.name || w.url}</a>
-                <span className="t3 f1 block corta" title={w.kind === "list" ? `${w.list_selector || ""}, ${w.list_pages}` : undefined}>{L(...KIND[w.kind] || [w.kind, w.kind])}, {w.enabled ? every(w.every_min) : L("en pausa", "paused")}, {w.item_count === 1 ? L("1 novedad", "1 new thing") : L(`${w.item_count} novedades`, `${w.item_count} new things`)}{w.auto_save ? "" : L(", no guarda", ", does not save")}</span>
-                <span className={`f1 block ${w.last_error ? "mal" : "t3"}`}>{w.last_error || `${L("Mirado", "Checked")} ${when(w.last_check_at)}`}</span></div>
-              <Menu className="h-btn h-btn-0 h-btn-s h-btn-i" label={L("Opciones", "Options")} items={[
-                { label: L("Mirar ahora", "Look now"), icon: "vigia", disabled: busy, onSelect: () => check(w.id) },
-                { label: w.enabled ? L("Pausar", "Pause") : L("Reanudar", "Resume"), icon: w.enabled ? "pausa" : "play", onSelect: () => toggle(w) },
-                { label: w.auto_save ? L("No guardar lo nuevo", "Stop saving what is new") : L("Guardar lo nuevo", "Save what is new"), icon: "marca", onSelect: async () => { await run(() => api.watches.update(w.id, { auto_save: !w.auto_save })); load(); } },
-                null, { label: L("Dejar de seguir", "Stop following"), danger: true, onSelect: () => setRemoving(w) }]} />
-            </li>))}</ul>
-        </Section>
-      </div>
-      {adding && <Seguir notify={notify} onClose={() => setAdding(false)} onAdded={() => { load(); refresh(); }} />}
-      <ConfirmDialog open={!!removing} title={L(`¿Dejar de seguir «${removing?.name || removing?.url}»?`, `Stop following “${removing?.name || removing?.url}”?`)} text={L("Lo que ya guardó se queda.", "What it saved stays.")} confirmLabel={L("Dejar de seguir", "Stop following")} onConfirm={remove} onCancel={() => setRemoving(null)} />
+    <Page title="Vigía" description="Feeds, repositorios de GitHub, páginas y listas sin RSS (ofertas, productos, entradas) que se comprueban solos: lo nuevo llega como novedades y, si quieres, como enlaces guardados." actions={<button type="button" className="btn" onClick={() => check(null)} disabled={busy}>Comprobar pendientes</button>}>
+      <Section title="Seguir algo nuevo">
+        <form onSubmit={add} className="grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr] md:items-end">
+          <Field label="URL" help="Un feed RSS/Atom, un repositorio de GitHub o cualquier página (se detecta solo).">
+            <input className="field" value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="https://github.com/anomalyco/opencode" />
+          </Field>
+          <Field label="Tipo">
+            <select className="field" value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+              <option value="auto">Automático</option><option value="feed">Feed</option><option value="github">GitHub</option><option value="page">Página (cambios)</option><option value="list">Lista (cada entrada)</option>
+            </select>
+          </Field>
+          <Field label="Cada (min)"><input className="field" type="number" min="5" value={form.every_min} onChange={(e) => setForm({ ...form, every_min: e.target.value })} /></Field>
+          <Field label="Etiquetas"><input className="field" value={form.tags} onChange={(e) => setForm({ ...form, tags: e.target.value })} placeholder="releases, ia" /></Field>
+          <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={form.auto_save} onChange={(e) => setForm({ ...form, auto_save: e.target.checked })} /> Guardar cada novedad como enlace</label>
+          {(form.kind === "github" || /github\.com\//.test(form.url)) && (
+            <Field label="De GitHub, seguir">
+              <select className="field" value={form.github} onChange={(e) => setForm({ ...form, github: e.target.value })}>
+                <option value="releases">Releases</option><option value="tags">Tags</option><option value="commits">Commits</option>
+              </select>
+            </Field>
+          )}
+          {form.kind === "list" && (
+            <>
+              <Field label="Selector de las entradas" help="Vacío: se detecta la lista una vez y se guarda. «Probar» lo rellena.">
+                <input className="field" data-testid="list-selector" value={form.selector} onChange={(e) => setForm({ ...form, selector: e.target.value })} placeholder="ul.results > li.job" />
+              </Field>
+              <Field label="Páginas a seguir"><input className="field" data-testid="list-pages" type="number" min="1" max="10" value={form.pages} onChange={(e) => setForm({ ...form, pages: e.target.value })} /></Field>
+              <div><button type="button" className="btn" data-testid="list-try" onClick={tryList} disabled={busy || !form.url.trim()}>Probar</button></div>
+            </>
+          )}
+          <div><button type="submit" className="btn btn-primary" disabled={busy}>Seguir</button></div>
+        </form>
+        {form.kind === "list" && preview && (
+          <div className="mt-3" data-testid="list-preview">
+            <div className="help text-[12px]">{preview.count} entradas en {preview.pages.length} página{preview.pages.length === 1 ? "" : "s"} · selector <code>{preview.selector}</code>{preview.detected ? " (detectado)" : ""}{preview.error ? ` · ${preview.error}` : ""}</div>
+            <ol className="mt-1 pl-5 text-[13px]" style={{ listStyle: "decimal" }}>
+              {preview.items.map((it) => <li key={it.url}><a href={it.url} target="_blank" rel="noreferrer">{it.title || it.url}</a>{it.summary ? <span className="help"> · {it.summary.slice(0, 90)}</span> : null}</li>)}
+            </ol>
+          </div>
+        )}
+      </Section>
+
+      <Section title={`Vigilancias${data ? ` (${data.stats.enabled}/${data.stats.watches} activas)` : ""}`} className="mt-4">
+        {data && data.watches.length === 0 && <Empty text="Todavía no sigues nada." />}
+        {data && data.watches.map((w) => (
+          <div key={w.id} className={`flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] py-2 ${w.enabled ? "" : "opacity-60"}`}>
+            <div className="min-w-0">
+              <div className="truncate font-medium">{w.name || w.url} <span className="help text-[11px]">· {KIND_LABEL[w.kind] || w.kind} · cada {w.every_min} min · {w.item_count} novedades{w.auto_save ? " · guarda" : ""}</span></div>
+              <div className="help truncate text-[12px]">{w.url}{w.kind === "list" ? ` · ${w.list_selector || "detección automática"} · ${w.list_pages} pág.` : ""} · última comprobación {when(w.last_check_at)}{w.last_error ? <span style={{ color: "var(--danger)" }}> · {w.last_error}</span> : ""}</div>
+            </div>
+            <div className="flex gap-1">
+              <button type="button" className="btn btn-sm" onClick={() => check(w.id)} disabled={busy}>Comprobar</button>
+              <button type="button" className="btn btn-sm" onClick={() => toggle(w)}>{w.enabled ? "Pausar" : "Reanudar"}</button>
+              <button type="button" className="btn btn-sm" onClick={() => remove(w)}>Quitar</button>
+            </div>
+          </div>
+        ))}
+      </Section>
+
+      <Section title="Novedades" aside={<label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={showSeen} onChange={(e) => setShowSeen(e.target.checked)} /> ver también las vistas</label>} className="mt-4">
+        {items.length === 0 && <Empty text="Nada nuevo por ahora." />}
+        {items.map((it) => (
+          <div key={it.id} className={`flex flex-wrap items-start justify-between gap-2 border-b border-[var(--line)] py-2 ${it.dismissed ? "opacity-60" : ""}`}>
+            <div className="min-w-0">
+              <div className="truncate font-medium">{it.link_id ? <a href={`#/link/${it.link_id}`}>{it.title || it.url}</a> : (it.url ? <a href={it.url} target="_blank" rel="noreferrer">{it.title || it.url}</a> : it.title)}</div>
+              {it.summary && <div className="help text-[12px]" style={{ whiteSpace: "pre-wrap" }}>{it.summary.slice(0, 300)}</div>}
+              <div className="help text-[11px]">{when(it.published_at || it.seen_at)} · {(data?.watches.find((w) => w.id === it.watch_id) || {}).name || ""}</div>
+            </div>
+            <button type="button" className="btn btn-sm" onClick={() => dismiss(it)}>{it.dismissed ? "Marcar nueva" : "Visto"}</button>
+          </div>
+        ))}
+      </Section>
     </Page>
   );
 }

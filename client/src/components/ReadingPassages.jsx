@@ -1,19 +1,29 @@
 import React from "react";
-import { L } from "../lang.js";
-import { Ic } from "./icons.jsx";
 
-/** The passages gathered to send elsewhere, in order. */
-export default function ReadingPassages({ items, failed, busy, onRetry, onOpen, onRemove }) {
-  if (failed) return <p role="alert">{L("No se han podido cargar los pasajes", "Could not load the passages")} <button type="button" className="enl" onClick={onRetry}>{L("Reintentar", "Retry")}</button></p>;
-  if (!items) return <p className="h-carga" role="status">{L("Cargando", "Loading")}</p>;
-  if (!items.length) return <p className="t3">{L("Selecciona texto y pulsa «Pasaje», o usa el + de cada párrafo", "Select text and press “Passage”, or use each paragraph's +")}</p>;
+export default function ReadingPassages({ en, items, failed, busy, onRetry, onOpen, onRemove }) {
+  if (failed) return (
+    <p className="help flex flex-wrap items-center gap-2" role="alert">
+      {en ? "Could not load passages." : "No se han podido cargar los pasajes."}
+      <button type="button" className="btn btn-sm" onClick={onRetry}>{en ? "Retry" : "Reintentar"}</button>
+    </p>
+  );
+  if (!items) return <p className="help" role="status">{en ? "Loading passages…" : "Cargando pasajes…"}</p>;
+  if (!items.length) return (
+    <p className="help">{en ? "Select text or add a paragraph or highlight below." : "Selecciona texto o añade un párrafo o subrayado de abajo."}</p>
+  );
   return (
-    <ol className="pasajes">
-      {items.map((item, i) => (
-        <li key={item.id} className="h-linea">
-          <span className="t3 num orden">{i + 1}</span>
-          <button type="button" className="crece pasaje" title={L("Ir a su sitio en el texto", "Go to its place in the text")} aria-label={L(`Ir al origen del pasaje ${i + 1}`, `Open source of passage ${i + 1}`)} onClick={() => onOpen(item)}>{item.excerpt}</button>
-          <button type="button" className="h-btn h-btn-0 h-btn-s h-btn-i quita" disabled={busy} title={L("Quitar", "Remove")} aria-label={L(`Quitar pasaje ${i + 1}`, `Remove passage ${i + 1}`)} onClick={() => onRemove(item.id)}><Ic n="cerrar" /></button>
+    <ol className="divide-y divide-[var(--line)]">
+      {items.map((item, index) => (
+        <li key={item.id} className="py-2">
+          <blockquote className="whitespace-pre-wrap [overflow-wrap:anywhere]">{item.excerpt}</blockquote>
+          <div className="mt-1 flex flex-wrap gap-2">
+            <button type="button" className="btn btn-sm" onClick={() => onOpen(item)}>
+              {en ? `Open source of passage ${index + 1}` : `Ir al origen del pasaje ${index + 1}`}
+            </button>
+            <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onRemove(item.id)}>
+              {en ? `Remove passage ${index + 1}` : `Quitar pasaje ${index + 1}`}
+            </button>
+          </div>
         </li>
       ))}
     </ol>

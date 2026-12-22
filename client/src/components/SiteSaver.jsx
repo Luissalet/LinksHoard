@@ -1,14 +1,13 @@
+
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
-import { L } from "../lang.js";
-import { Field, Menu, Section, useAction } from "./ui.jsx";
+import { useAction } from "./ui.jsx";
 
-const STATUS = { queued: ["En cola", "Queued"], running: ["Guardando", "Saving"], done: ["Terminado", "Finished"], cancelled: ["Cancelado", "Cancelled"], interrupted: ["Interrumpido", "Interrupted"], failed: ["Ha fallado", "Failed"] };
-const ITEM = { saved: ["guardada", "saved"], existing: ["ya estaba", "already there"], failed: ["error", "error"], robots: ["no lo permite", "not allowed"] };
+const STATUS_LABEL = { queued: "En cola", running: "Guardando", done: "Terminado", cancelled: "Cancelado", interrupted: "Interrumpido", failed: "Fallido" };
+const ITEM_LABEL = { saved: "guardada", existing: "ya la tenías", failed: "error", robots: "bloqueada por robots.txt" };
 const splitList = (s) => s.split(/[\n,]/).map((x) => x.trim()).filter(Boolean);
-const BUSY = ["queued", "running"], AGAIN = ["cancelled", "interrupted", "failed"];
 
-/** Map a site or a section of it, pick the pages, and save them in the background while the progress shows. */
+/** "Guardar sitio completo": map a site or section, pick the pages, crawl them in the background and watch the progress. */
 export default function SiteSaver({ notify, initialUrl = "", onSaved, onClose }) {
   const [url, setUrl] = useState(initialUrl);
   const [include, setInclude] = useState("");
@@ -22,84 +21,171 @@ export default function SiteSaver({ notify, initialUrl = "", onSaved, onClose })
   const [job, setJob] = useState(null);
   const [run, busy] = useAction(notify);
   const timer = useRef(null);
+
   const visible = useMemo(() => {
     const q = filter.trim().toLowerCase();
     return (map?.urls || []).filter((u) => !q || u.url.toLowerCase().includes(q) || (u.title || "").toLowerCase().includes(q));
   }, [map, filter]);
+
   const doMap = async (e) => {
     e?.preventDefault();
     if (!url.trim()) return;
     setJob(null);
-    const out = await run(() => api.site.map({ url: url.trim(), include: splitList(include), exclude: splitList(exclude), ...(wholeSite ? { path_prefix: "/" } : {}), limit: 1000 }));
-    if (out) { setMap(out); setPicked(new Set(out.urls.filter((u) => !u.saved).map((u) => u.url))); }
+    const out = await run(() => api.site.map({
+      url: url.trim(), include: splitList(include), exclude: splitList(exclude), ...(wholeSite ? { path_prefix: "/" } : {}), limit: 1000,
+    }), null);
+    if (out) {
+      setMap(out);
+      setPicked(new Set(out.urls.filter((u) => !u.saved).map((u) => u.url)));
+    }
   };
+
   const toggle = (u) => setPicked((prev) => { const next = new Set(prev); if (next.has(u)) next.delete(u); else next.add(u); return next; });
   const setAll = (list, on) => setPicked((prev) => { const next = new Set(prev); for (const u of list) (on ? next.add(u.url) : next.delete(u.url)); return next; });
+
   const start = async () => {
     const urls = [...picked];
     if (!urls.length) return;
-    const out = await run(() => api.site.crawl({ urls, limit: Math.min(Math.max(Number(limit) || 50, 1), 500), tags: splitList(tags), delay_ms: 500 }));
+    const out = await run(() => api.site.crawl({ urls, limit: Math.min(Math.max(Number(limit) || 50, 1), 500), tags: splitList(tags), delay_ms: 500 }), null);
     if (out) setJob(out);
   };
+
   useEffect(() => {
-    if (!job || !BUSY.includes(job.status)) return undefined;
+    if (!job || !["queued", "running"].includes(job.status)) return undefined;
     timer.current = setTimeout(async () => {
       try {
         const next = await api.site.crawlGet(job.id);
         setJob(next);
-        if (!BUSY.includes(next.status)) { onSaved?.(); notify({ kind: "ok", text: next.saved === 1 ? L("1 página nueva guardada", "1 new page saved") : L(`${next.saved} páginas nuevas guardadas`, `${next.saved} new pages saved`) }); }
+        if (!["queued", "running"].includes(next.status)) {
+          onSaved?.();
+          notify({ kind: "ok", text: `Sitio guardado: ${next.saved} páginas nuevas.` });
+        }
       } catch { /* the next tick tries again */ }
     }, 700);
     return () => clearTimeout(timer.current);
   }, [job, notify, onSaved]);
+
   const [history, setHistory] = useState([]);
   const loadHistory = async () => { try { setHistory((await api.site.crawls()).crawls || []); } catch { /* keep the last list */ } };
   const jobStatus = job?.status;
   useEffect(() => { loadHistory(); }, [jobStatus]);
-  const resume = (id) => run(async () => setJob(await api.site.crawlResume(id)));
+
+  const cancel = () => run(async () => setJob(await api.site.crawlCancel(job.id)), null);
+  const resume = () => run(async () => setJob(await api.site.crawlResume(job.id)), null);
+  const openJob = (id) => run(async () => setJob(await api.site.crawlGet(id)), null);
+  const resumeJob = (id) => run(async () => setJob(await api.site.crawlResume(id)), null);
   // removes the job record only: the pages it saved stay in the library
-  const removeJob = (h) => run(async () => { await api.site.crawlDelete(h.id); if (job?.id === h.id) setJob(null); await loadHistory(); }, L("Fuera de la lista; sus páginas siguen guardadas", "Off the list; its pages stay saved"));
-  const active = job && BUSY.includes(job.status);
-  const done = job ? Math.min(1, job.done / Math.max(1, Math.min(picked.size || job.found, job.found || 1))) : 0;
+  const removeJob = (h) => run(async () => {
+    await api.site.crawlDelete(h.id);
+    if (job?.id === h.id) setJob(null);
+    await loadHistory();
+  }, `Rastreo quitado del historial; sus ${h.saved} páginas siguen en la biblioteca.`);
+  const active = job && ["queued", "running"].includes(job.status);
+  const pct = job ? Math.min(100, Math.round((job.done / Math.max(1, Math.min(picked.size || job.found, job.found || 1))) * 100)) : 0;
+
   return (
-    <div className="sitio-g">
-      <form onSubmit={doMap} className="form">
-        <div className="fila"><input className="h-campo" type="url" required autoFocus placeholder="https://" aria-label={L("Web o sección", "Site or section")} value={url} onChange={(e) => setUrl(e.target.value)} /><button type="submit" className={`h-btn ${map ? "" : "h-btn-1"}`} disabled={busy}>{L("Buscar páginas", "Find pages")}</button></div>
-        <div className="campos">
-          <Field label={L("Solo las que coincidan con", "Only those matching")}><input className="h-campo" placeholder="/howto/*" value={include} onChange={(e) => setInclude(e.target.value)} /></Field>
-          <Field label={L("Menos", "Except")}><input className="h-campo" placeholder="**/old/**, *.pdf" value={exclude} onChange={(e) => setExclude(e.target.value)} /></Field>
-        </div>
-        <label className="fila"><input type="checkbox" className="h-int" checked={wholeSite} onChange={(e) => setWholeSite(e.target.checked)} />{L("Todo el dominio, no solo esa carpeta", "The whole domain, not only that folder")}</label>
+    <section className="panel mb-5" aria-label="Guardar sitio completo">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <h2 className="text-[17px] font-semibold">Guardar sitio completo</h2>
+        <button type="button" className="btn btn-sm" onClick={onClose}>Cerrar</button>
+      </div>
+      <form onSubmit={doMap} className="grid gap-2 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
+        <label className="block"><span className="label">Web o sección</span>
+          <input className="field" type="url" required placeholder="https://docs.python.org/3/howto/" value={url} onChange={(e) => setUrl(e.target.value)} /></label>
+        <label className="block"><span className="label">Incluir (patrones)</span>
+          <input className="field" placeholder="/3/howto/*" value={include} onChange={(e) => setInclude(e.target.value)} /></label>
+        <label className="block"><span className="label">Excluir</span>
+          <input className="field" placeholder="**/old/**, *.pdf" value={exclude} onChange={(e) => setExclude(e.target.value)} /></label>
+        <button type="submit" className="btn btn-primary" disabled={busy}>Buscar páginas</button>
       </form>
-      {busy && !map && <p className="h-carga mt-3">{L("Recorriendo el sitio", "Going through the site")}</p>}
-      {map && <Section title={L(`${map.total} páginas en ${map.host}`, `${map.total} pages in ${map.host}`)} aside={<span className="t3 f1 num">{L(`${picked.size} marcadas`, `${picked.size} ticked`)}</span>}>
-        {(map.blocked_by_robots > 0 || map.robots.crawl_delay) && <p className="t3 f1">{[map.blocked_by_robots && L(`${map.blocked_by_robots} no permite guardarlas el sitio`, `${map.blocked_by_robots} the site does not allow`), map.robots.crawl_delay && L(`pide ${map.robots.crawl_delay} s entre páginas`, `it asks for ${map.robots.crawl_delay} s between pages`)].filter(Boolean).join(", ")}</p>}
-        <div className="fila-w mb-2"><input className="h-campo" style={{ width: 200 }} type="search" placeholder={L("Filtrar", "Filter")} aria-label={L("Filtrar la lista", "Filter the list")} value={filter} onChange={(e) => setFilter(e.target.value)} />
-          <button type="button" className="h-btn h-btn-s" onClick={() => setAll(visible, true)}>{L("Marcar", "Tick")}</button><button type="button" className="h-btn h-btn-s" onClick={() => setAll(visible, false)}>{L("Desmarcar", "Untick")}</button></div>
-        <ul className="elegir mapa" data-testid="map-list">
-          {visible.map((u) => <li key={u.url}><label className="h-linea"><input type="checkbox" className="h-cas" checked={picked.has(u.url)} onChange={() => toggle(u.url)} aria-label={u.url} /><span className="crece"><span className="block corta">{u.title || u.url.replace(/^https?:\/\//, "")}</span><span className="t3 f1 block corta">{u.url}</span></span>{u.saved && <span className="t3 f1">{L("ya guardada", "already saved")}</span>}</label></li>)}
-          {!visible.length && <li className="t3">{L("Ninguna coincide", "None matches")}</li>}
-        </ul>
-        <div className="fila-w mt-3">
-          <input className="h-campo" style={{ width: 190 }} placeholder={L("Etiquetas", "Tags")} aria-label={L("Etiquetas extra", "Extra tags")} value={tags} onChange={(e) => setTags(e.target.value)} />
-          <label className="fila t2">{L("Como mucho", "At most")}<input className="h-campo num" style={{ width: 70 }} type="number" min="1" max="500" value={limit} onChange={(e) => setLimit(e.target.value)} /></label><span className="crece" />
-          <button type="button" className="h-btn h-btn-1" disabled={busy || active || !picked.size} onClick={start}>{L(`Guardar ${picked.size}`, `Save ${picked.size}`)}</button></div>
-      </Section>}
-      {job && <Section title={L(...STATUS[job.status] || [job.status, job.status])} aside={<>
-        {active && <button type="button" className="h-btn h-btn-s" onClick={() => run(async () => setJob(await api.site.crawlCancel(job.id)))}>{L("Cancelar", "Cancel")}</button>}
-        {AGAIN.includes(job.status) && <button type="button" className="h-btn h-btn-s" onClick={() => resume(job.id)}>{L("Reanudar", "Resume")}</button>}</>}>
-        <div data-testid="crawl-progress">
-          <div className={`h-prog ${active ? "" : "h-neutro"}`} style={{ "--v": done }} />
-          <p className="t2 f1 num mt-1">{L(`${job.done} de ${job.found}: ${job.saved} guardadas, ${job.skipped} omitidas, ${job.failed} con error`, `${job.done} of ${job.found}: ${job.saved} saved, ${job.skipped} skipped, ${job.failed} with errors`)}</p>
-          {job.current && <p className="t3 f1 corta">{job.current}</p>}
-          {job.results && !active && <ul className="elegir mapa f1 mt-2">{job.results.slice(-60).map((r, i) => <li key={i} className="fila"><span className="corta crece">{r.title || r.url}{r.error ? `: ${r.error}` : ""}</span><span className={r.status === "failed" ? "mal" : "t3"}>{L(...ITEM[r.status] || [r.status, r.status])}</span></li>)}</ul>}
-          {job.status === "done" && <p className="mt-2"><a className="enl" href={`#/todo?tag=${encodeURIComponent(job.tag)}`} onClick={onClose}>{L("Verlas en la biblioteca", "See them in the library")}</a></p>}
+      <label className="help mt-2 flex items-center gap-2">
+        <input type="checkbox" checked={wholeSite} onChange={(e) => setWholeSite(e.target.checked)} />
+        Todo el dominio (si no, solo la carpeta de esa dirección)
+      </label>
+
+      {map && (
+        <div className="mt-4">
+          <p className="help mb-2">
+            {map.total} páginas en {map.host}{map.path_prefix !== "/" ? ` · ${map.path_prefix}` : ""} (sitemap {map.sources.sitemap}, enlaces {map.sources.link})
+            {map.blocked_by_robots ? ` · ${map.blocked_by_robots} bloqueadas por robots.txt` : ""}
+            {map.robots.crawl_delay ? ` · Crawl-delay ${map.robots.crawl_delay}s` : ""}
+          </p>
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <input className="field field-sm max-w-[260px]" placeholder="Filtrar la lista" value={filter} onChange={(e) => setFilter(e.target.value)} />
+            <button type="button" className="btn btn-sm" onClick={() => setAll(visible, true)}>Marcar visibles</button>
+            <button type="button" className="btn btn-sm" onClick={() => setAll(visible, false)}>Desmarcar visibles</button>
+            <span className="help">{picked.size} marcadas</span>
+          </div>
+          <ul className="max-h-[320px] overflow-auto rounded-lg border" style={{ borderColor: "var(--line)" }} data-testid="map-list">
+            {visible.map((u) => (
+              <li key={u.url} className="flex items-start gap-2 border-b px-3 py-1.5 text-[13px] last:border-b-0" style={{ borderColor: "var(--line)" }}>
+                <input type="checkbox" className="mt-1" checked={picked.has(u.url)} onChange={() => toggle(u.url)} aria-label={u.url} />
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate">{u.title || u.url.replace(/^https?:\/\//, "")}</span>
+                  <span className="help block truncate">{u.url}</span>
+                </span>
+                {u.saved && <span className="chip">ya guardada</span>}
+              </li>
+            ))}
+            {!visible.length && <li className="help px-3 py-3">Ninguna página coincide.</li>}
+          </ul>
+          <div className="mt-3 flex flex-wrap items-end gap-2">
+            <label className="block"><span className="label">Máximo de páginas nuevas</span>
+              <input className="field field-sm w-[110px]" type="number" min="1" max="500" value={limit} onChange={(e) => setLimit(e.target.value)} /></label>
+            <label className="block"><span className="label">Etiquetas extra</span>
+              <input className="field field-sm" placeholder="docs, python" value={tags} onChange={(e) => setTags(e.target.value)} /></label>
+            <button type="button" className="btn btn-primary" disabled={busy || active || !picked.size} onClick={start}>Guardar {picked.size} páginas</button>
+          </div>
         </div>
-      </Section>}
-      {history.length > 0 && <Section title={L("Anteriores", "Earlier ones")}><ul data-testid="crawl-history" className="elegir mapa">
-        {history.map((h) => <li key={h.id} className="h-linea"><button type="button" className="crece izq enl-f" onClick={() => run(async () => setJob(await api.site.crawlGet(h.id)))}><span className="block corta">{h.start_url}</span><span className="t3 f1 block">{L(...STATUS[h.status] || [h.status, h.status])}, {L(`${h.saved} guardadas`, `${h.saved} saved`)}, {(h.created_at || "").slice(0, 10)}</span></button>
-          <Menu className="h-btn h-btn-0 h-btn-s h-btn-i" label={L("Opciones", "Options")} items={[...(AGAIN.includes(h.status) ? [{ label: L("Reanudar", "Resume"), onSelect: () => resume(h.id) }] : []), { label: L("Quitar de la lista", "Take off the list"), disabled: busy || BUSY.includes(h.status), onSelect: () => removeJob(h) }]} /></li>)}
-      </ul></Section>}
-    </div>
+      )}
+
+      {job && (
+        <div className="mt-4" data-testid="crawl-progress">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2 text-[13px]">
+            <span><strong>{STATUS_LABEL[job.status] || job.status}</strong> · {job.saved} guardadas · {job.skipped} omitidas · {job.failed} con error · {job.done}/{job.found}</span>
+            <span className="flex gap-2">
+              {active && <button type="button" className="btn btn-sm" onClick={cancel}>Cancelar</button>}
+              {["cancelled", "interrupted", "failed"].includes(job.status) && <button type="button" className="btn btn-sm" onClick={resume}>Reanudar</button>}
+            </span>
+          </div>
+          <div className="h-2 overflow-hidden rounded" style={{ background: "var(--soft)" }}>
+            <div className="h-2 rounded" style={{ width: `${pct}%`, background: "var(--accent)", transition: "width .3s" }} />
+          </div>
+          {job.current && <p className="help mt-1 truncate">{job.current}</p>}
+          {job.results && !active && (
+            <ul className="mt-2 max-h-[200px] overflow-auto text-[12px]">
+              {job.results.slice(-60).map((r, i) => (
+                <li key={i} className="truncate"><span className="chip mr-2">{ITEM_LABEL[r.status] || r.status}</span>{r.title || r.url}{r.error ? ` · ${r.error}` : ""}</li>
+              ))}
+            </ul>
+          )}
+          {job.status === "done" && <p className="help mt-2">Las páginas están en la biblioteca con la etiqueta <code>{job.tag}</code>.</p>}
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div className="mt-4" data-testid="crawl-history">
+          <h3 className="label mb-1">Rastreos anteriores</h3>
+          <p className="help mb-2">Quitar borra solo el registro del rastreo; las páginas que guardó siguen en la biblioteca.</p>
+          <ul className="max-h-[220px] overflow-auto rounded-lg border text-[13px]" style={{ borderColor: "var(--line)" }}>
+            {history.map((h) => {
+              const busyJob = ["queued", "running"].includes(h.status);
+              return (
+                <li key={h.id} className="flex flex-wrap items-center gap-2 border-b px-3 py-1.5 last:border-b-0" style={{ borderColor: "var(--line)" }}>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{h.start_url}</span>
+                    <span className="help block">{STATUS_LABEL[h.status] || h.status} · {h.saved} guardadas · {(h.created_at || "").slice(0, 16).replace("T", " ")} · <code>{h.tag}</code></span>
+                  </span>
+                  <button type="button" className="btn btn-sm" onClick={() => openJob(h.id)}>Ver</button>
+                  {["cancelled", "interrupted", "failed"].includes(h.status) && <button type="button" className="btn btn-sm" onClick={() => resumeJob(h.id)}>Reanudar</button>}
+                  <button type="button" className="btn btn-sm" disabled={busy || busyJob} title={busyJob ? "Cancélalo antes de quitarlo" : "Quita el registro; las páginas guardadas se quedan"}
+                    onClick={() => removeJob(h)} aria-label={`Quitar rastreo ${h.tag}`}>Quitar</button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }

@@ -1,53 +1,75 @@
 import React, { useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
-import { L } from "../lang.js";
-import { useAction } from "./ui.jsx";
-import { Ic } from "./icons.jsx";
+import { Section, useAction } from "./ui.jsx";
 
-/** The paragraphs that say it, in the text and in its translations; each one opens in place. */
-export default function FindInReading({ linkId, notify, onOpen }) {
+export default function FindInReading({ linkId, en, notify, onOpen }) {
   const [q, setQ] = useState("");
   const [cursor, setCursor] = useState(0);
   const [result, setResult] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [waiting, setWaiting] = useState(false);
   const [copy] = useAction(notify);
-  const sequence = useRef(0), input = useRef(null);
+  const sequence = useRef(0);
+  const input = useRef(null);
   useEffect(() => { input.current?.focus(); }, []);
+  const msg = (english, spanish) => en ? english : spanish;
 
-  const find = async (text, offset) => {
+  const find = async (offset) => {
     const id = ++sequence.current;
+    setWaiting(true);
     setFailed(false);
-    if (!text.trim()) { setResult(null); return; }
     try {
-      const found = await api.links.find(linkId, { q: text, cursor: offset });
+      const found = await api.links.find(linkId, { q, cursor: offset });
       if (id !== sequence.current) return;
-      setCursor(offset); setResult(found);
+      setCursor(offset);
+      setResult(found);
     } catch { if (id === sequence.current) setFailed(true); }
+    finally { if (id === sequence.current) setWaiting(false); }
   };
-  useEffect(() => { const t = setTimeout(() => find(q, 0), 180); return () => clearTimeout(t); }, [q]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
-    <section aria-label={L("Buscar en el texto", "Find in the text")}>
-      <form onSubmit={(event) => { event.preventDefault(); if (result?.items.length) onOpen(result.items[0]); else find(q, 0); }}>
-        <input ref={input} type="search" className="h-campo" placeholder={L("Palabra o frase", "Word or phrase")} aria-label={L("Frase en la lectura", "Phrase in the reading")} value={q} onChange={(event) => setQ(event.target.value)} />
+    <Section className="mb-5" title={msg("Find in text", "Buscar en el texto")}>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={(event) => {
+        event.preventDefault();
+        if (q.trim()) find(0);
+      }}>
+        <label className="block min-w-0 flex-1">
+          <span className="label">{msg("Phrase in the reading", "Frase en la lectura")}</span>
+          <input ref={input} type="search" className="field" value={q} onChange={(event) => {
+            sequence.current++;
+            setQ(event.target.value);
+            setResult(null);
+            setFailed(false);
+            setWaiting(false);
+          }} />
+        </label>
+        <button type="submit" className="btn btn-sm" disabled={!q.trim() || waiting}>{msg("Find", "Buscar")}</button>
       </form>
-      {failed && <p className="mal mt-2" role="alert">{L("No se ha podido buscar", "Could not search")}</p>}
-      {result && !failed && (
+      {waiting && <p className="help mt-2" role="status">{msg("Looking in text…", "Buscando en el texto…")}</p>}
+      {failed && <p className="help mt-2" role="alert">{msg("Could not search this reading. Try again.", "No se ha podido buscar en esta lectura. Reintenta.")}</p>}
+      {result && !waiting && !failed && (
         <>
-          <p className="t3 f1 mt-2" role="status">{result.total ? result.total === 1 ? L("1 párrafo", "1 paragraph") : L(`${result.total} párrafos`, `${result.total} paragraphs`) : L("No está en el texto", "It is not in the text")}</p>
-          <ul>
-            {result.items.map((item) => <li key={item.locator} className="h-linea hallado" onClick={(e) => { if (!e.target.closest("button")) onOpen(item); }}>
-              <button type="button" className="enl num" aria-label={L(`Párrafo ${item.number}`, `Paragraph ${item.number}`)} onClick={() => onOpen(item)}>{item.number}</button>
-              <span className="crece dos">{item.lang && <span className="h-ins">{item.lang.toUpperCase()}</span>} {item.excerpt}</span>
-              <button type="button" className="h-btn h-btn-0 h-btn-s h-btn-i quita" title={L("Copiar dirección", "Copy address")} aria-label={L("Copiar dirección", "Copy address")} onClick={() => copy(() => navigator.clipboard.writeText(item.uri), L("Dirección copiada", "Address copied"))}><Ic n="copiar" /></button>
+          <p className="help mt-2" role="status">{result.total
+            ? msg(`${result.total} matching passages`, `${result.total} pasajes encontrados`)
+            : msg("No passages match.", "No hay pasajes que coincidan.")}</p>
+          <ul className="mt-1 divide-y divide-[var(--line)]">
+            {result.items.map((item) => <li key={item.locator} className="py-2 [overflow-wrap:anywhere]">
+              <button type="button" className="btn-link font-semibold" onClick={() => onOpen(item)}>
+                {msg(`Paragraph ${item.number}`, `Párrafo ${item.number}`)}
+                {item.lang && ` · ${item.lang.toUpperCase()}`}
+              </button>
+              <p className="help line-clamp-2">{item.excerpt}</p>
+              <button type="button" className="btn-link" onClick={() => copy(
+                () => navigator.clipboard.writeText(item.uri), msg("Address copied.", "Dirección copiada."),
+              )}>{msg("Copy address", "Copiar dirección")}</button>
             </li>)}
           </ul>
-          {(cursor > 0 || result.next_cursor !== null) && <div className="fila mt-2">
-            <button className="h-btn h-btn-s" type="button" disabled={cursor === 0} onClick={() => find(q, Math.max(0, cursor - 12))}>{L("Anterior", "Previous")}</button>
-            <button className="h-btn h-btn-s" type="button" disabled={result.next_cursor === null} onClick={() => find(q, result.next_cursor)}>{L("Siguiente", "Next")}</button>
+          {(cursor > 0 || result.next_cursor !== null) && <div className="mt-2 flex flex-wrap gap-2">
+            {cursor > 0 && <button className="btn btn-sm" type="button" onClick={() => find(Math.max(0, cursor - 12))}>{msg("Previous", "Anterior")}</button>}
+            {result.next_cursor !== null && <button className="btn btn-sm" type="button" onClick={() => find(result.next_cursor)}>{msg("Next", "Siguiente")}</button>}
           </div>}
         </>
       )}
-    </section>
+    </Section>
   );
 }

@@ -51,7 +51,7 @@ export function installAppDock({ api, refresh, pages }, target = window) {
     const row = target.document.querySelector(".link-row[data-selected=true]");
     const focus = id ? { kind: "link", id: decodeURIComponent(id), label: target.document.querySelector("main h1")?.textContent || "" }
       : row ? { kind: "link", id: row.dataset.linkId, label: row.dataset.linkTitle } : undefined;
-    return { view: route.split("?")[0].split("/")[0], focus, summary: JSON.stringify({ q: target.document.querySelector("[data-dock=q]")?.value || "", site: target.document.querySelector("[data-dock=site]")?.value || "", tag: new URLSearchParams(route.split("?")[1] || "").get("tag") || "" }) };
+    return { view: route.split("?")[0].split("/")[0], focus, summary: JSON.stringify({ q: target.document.querySelector('input[aria-label="Buscar enlaces"]')?.value || "", site: target.document.querySelector('select[aria-label="Filtrar por sitio"]')?.value || "", tag: new URLSearchParams(route.split("?")[1] || "").get("tag") || "" }) };
   });
   const unsubscribe = send("onChanged", async () => {
     if (!active) return;

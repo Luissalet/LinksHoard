@@ -34,12 +34,7 @@ export const api = {
   saveSearch: (data) => request("POST", "/api/saved-searches", data),
   removeSearch: (id) => request("DELETE", `/api/saved-searches/${id}`),
   deliveryTargets: (app) => request("GET", `/api/passage-delivery-targets${qs({ app })}`),
-  // A phone, or a computer that is not the Hub's, has no window to bring: the page goes there itself (hoardGestures.arrive).
-  openFamily: (uri, locator) => request("POST", "/api/family/open", { uri, locator, start: true, mode: globalThis.hoardGestures?.openMode?.() }).then((answer) => {
-    if (!answer?.ok || answer.opened || !answer.url || !globalThis.hoardGestures?.arrive) return answer;
-    globalThis.hoardGestures.arrive(answer);
-    return { ...answer, opened: true };
-  }),
+  openFamily: (uri, locator) => request("POST", "/api/family/open", { uri, locator, start: true }),
   links: {
     list: (filter) => request("GET", `/api/links${qs(filter)}`),
     get: (id) => request("GET", `/api/links/${id}`),
@@ -71,15 +66,8 @@ export const api = {
     unread: (id) => request("POST", `/api/links/${id}/unread`),
     archive: (id, archived = true) => request("POST", `/api/links/${id}/archive`, { archived }),
     favorite: (id, favorite = true) => request("POST", `/api/links/${id}/favorite`, { favorite }),
-    page: (id) => request("GET", `/api/links/${id}/page`),
-    changes: (id, version) => request("GET", `/api/links/${id}/changes${qs({ version })}`),
-    look: (id) => request("POST", `/api/links/${id}/look`),
-    changePage: (id, data) => request("POST", `/api/links/${id}/page`, data),
-    made: (id) => request("GET", `/api/links/${id}/made`),
-    redo: (id, uri) => request("POST", `/api/links/${id}/redo`, { uri }),
     refetch: (id) => request("POST", `/api/links/${id}/refetch`),
     video: (id) => request("GET", `/api/links/${id}/video`),
-    videoPage: (id) => request("GET", `/api/links/${id}/video/page`),
     analyzeVideo: (id, data = {}) => request("POST", `/api/links/${id}/video/analyze`, data),
     uploadVideo: async (id, file) => {
       const response = await fetch(`/api/links/${id}/video/file?name=${encodeURIComponent(file.name)}`, { method: "PUT", headers: { "Content-Type": "application/octet-stream" }, body: file });
@@ -123,7 +111,6 @@ export const api = {
     queueRemove: (id) => request("DELETE", `/api/listen/queue/${id}`),
     queueClear: () => request("DELETE", "/api/listen/queue"),
   },
-  videos: () => request("GET", "/api/videos"),
   videoSearch: (q) => request("GET", `/api/video/search${qs({ q })}`),
   videoDigest: {
     start: (data) => request("POST", "/api/video-digests", data),
@@ -176,8 +163,6 @@ export const api = {
     settings: () => request("GET", "/api/media/settings"),
     saveSettings: (data) => request("PUT", "/api/media/settings", data),
     fileUrl: (id, i = 0) => `/api/media/${id}/file?i=${i}`,
-    waveUrl: (id, i = 0) => `/api/media/${id}/wave?i=${i}`,
-    stillUrl: (id, i = 0) => `/api/media/${id}/still?i=${i}`,
   },
   sessions: {
     list: () => request("GET", "/api/sessions"),
@@ -187,7 +172,6 @@ export const api = {
     logout: (site) => request("DELETE", `/api/sessions/${encodeURIComponent(site)}`),
     setBrowser: (browser) => request("PUT", "/api/sessions/settings", { browser }),
   },
-  changedPages: () => request("GET", "/api/pages/changed"),
   tags: () => request("GET", "/api/tags"),
   sites: () => request("GET", "/api/sites"),
   import: (data) => request("POST", "/api/import", data),

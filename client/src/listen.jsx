@@ -3,8 +3,6 @@
 // ends it goes on with the next one of «Escuchar después».
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "./api.js";
-import { L } from "./lang.js";
-import { Ic } from "./components/icons.jsx";
 
 const ListenContext = createContext(null);
 export const useListen = () => useContext(ListenContext);
@@ -142,8 +140,6 @@ export function ListenProvider({ notify, children }) {
     return () => { window.removeEventListener("pagehide", onHide); clearInterval(state.current.waiting); };
   }, [savePosition]);
 
-  useEffect(() => { const on = (e) => play(e.detail); window.addEventListener("links:listen", on); return () => window.removeEventListener("links:listen", on); }, [play]);
-
   const value = useMemo(() => ({ current, playing, time, duration, queue, rate, play, toggle, seek, skip, next, close, changeRate, refreshQueue }),
     [current, playing, time, duration, queue, rate, play, toggle, seek, skip, next, close, changeRate, refreshQueue]);
 
@@ -153,12 +149,12 @@ export function ListenProvider({ notify, children }) {
       <audio ref={audio} preload="metadata" data-testid="listen-audio"
         onPlay={() => setPlaying(true)} onPause={() => { setPlaying(false); savePosition(false); }}
         onTimeUpdate={onTime} onLoadedMetadata={onLoaded} onEnded={onEnded}
-        onError={() => { if (state.current.id) fail(new Error(L("No se ha podido reproducir el audio", "Could not play the audio"))); }} />
+        onError={() => { if (state.current.id) fail(new Error("No se pudo reproducir el audio.")); }} />
     </ListenContext.Provider>
   );
 }
 
-/** The player at the foot of the page; hidden until something is played. */
+/** The player at the bottom of the app; hidden until something is played. */
 export function ListenBar() {
   const { current, playing, time, duration, queue, rate, toggle, seek, skip, next, close, changeRate } = useListen();
   if (!current) return null;
@@ -166,23 +162,33 @@ export function ListenBar() {
   const waiting = ["queued", "running"].includes(current.status);
   const at = queue.findIndex((q) => q.link_id === current.link_id);
   const hasNext = queue.slice(at + 1).some((q) => q.status !== "failed");
-  const total = Math.max(1, Math.round(duration));
   return (
-    <div className="oye" role="region" aria-label={L("Reproductor", "Player")} data-testid="listen-bar">
-      {ready && <button type="button" className="h-btn h-btn-1 h-btn-i" onClick={toggle} data-testid="listen-toggle" aria-label={playing ? L("Pausar", "Pause") : L("Reproducir", "Play")}><Ic n={playing ? "pausa" : "play"} /></button>}
-      <a href={`#/link/${current.link_id}`} className="titulo corta medio" title={current.title}>{current.title || current.url}</a>
-      {waiting && <><span className="h-carga crece" data-testid="listen-bar-progress">{L("Preparando el audio", "Preparing the audio")} {Math.round((current.progress || 0) * 100)} %</span></>}
-      {current.status === "failed" && <span className="mal crece">{L("No se ha podido generar", "Could not make it")}</span>}
-      {ready && <>
-        <button type="button" className="h-btn h-btn-0 h-btn-s num" onClick={() => skip(-15)} aria-label={L("Retroceder 15 segundos", "Back 15 seconds")}>−15</button>
-        <input type="range" className="h-des" min="0" max={total} step="1" value={Math.min(Math.round(time), total)} onChange={(e) => seek(Number(e.target.value))} aria-label={L("Posición", "Position")} data-testid="listen-seek" />
-        <button type="button" className="h-btn h-btn-0 h-btn-s num" onClick={() => skip(30)} aria-label={L("Avanzar 30 segundos", "Forward 30 seconds")}>+30</button>
-        <span className="t3 f1 num" data-testid="listen-time">{clock(time)} / {clock(duration)}</span>
-        <select className="h-sel" value={rate} onChange={(e) => changeRate(Number(e.target.value))} aria-label={L("Velocidad", "Speed")}>{RATES.map((r) => <option key={r} value={r}>{r}×</option>)}</select>
-      </>}
-      {hasNext && <button type="button" className="h-btn" onClick={next} data-testid="listen-next">{L("Siguiente", "Next")}</button>}
-      <a href="#/escuchar" className="h-btn h-btn-0">{L("Cola", "Queue")}{queue.length ? ` ${queue.length}` : ""}</a>
-      <button type="button" className="h-btn h-btn-0 h-btn-i" onClick={close} aria-label={L("Cerrar el reproductor", "Close the player")}><Ic n="cerrar" /></button>
+    <div className="listen-bar" role="region" aria-label="Reproductor" data-testid="listen-bar">
+      <div className="listen-bar-inner">
+        <a href={`#/link/${current.link_id}`} className="min-w-0 flex-1 truncate text-[13px] font-semibold hover:underline" title={current.title}>{current.title || current.url}</a>
+        {waiting && (
+          <span className="flex items-center gap-2 text-[12px]" data-testid="listen-bar-progress">
+            <span className="help">Preparando el audio… {Math.round((current.progress || 0) * 100)} %</span>
+          </span>
+        )}
+        {current.status === "failed" && <span className="chip chip-danger">No se pudo generar</span>}
+        {ready && (
+          <>
+            <button type="button" className="btn btn-sm btn-icon" onClick={() => skip(-15)} aria-label="Retroceder 15 segundos" title="Retroceder 15 s">−15</button>
+            <button type="button" className="btn btn-sm btn-primary" onClick={toggle} data-testid="listen-toggle" aria-label={playing ? "Pausar" : "Reproducir"}>{playing ? "Pausa" : "Reproducir"}</button>
+            <button type="button" className="btn btn-sm btn-icon" onClick={() => skip(30)} aria-label="Avanzar 30 segundos" title="Avanzar 30 s">+30</button>
+            <input type="range" className="listen-seek" min="0" max={Math.max(1, Math.round(duration))} step="1" value={Math.min(Math.round(time), Math.round(duration) || 1)}
+              onChange={(e) => seek(Number(e.target.value))} aria-label="Posición" data-testid="listen-seek" />
+            <span className="help shrink-0 tabular-nums text-[12px]" data-testid="listen-time">{clock(time)} / {clock(duration)}</span>
+            <select className="field field-sm listen-rate" value={rate} onChange={(e) => changeRate(Number(e.target.value))} aria-label="Velocidad">
+              {RATES.map((r) => <option key={r} value={r}>{r}×</option>)}
+            </select>
+          </>
+        )}
+        {hasNext && <button type="button" className="btn btn-sm" onClick={next} data-testid="listen-next" title="Siguiente de Escuchar después">Siguiente</button>}
+        <a href="#/escuchar" className="btn btn-sm" title="Escuchar después">Cola{queue.length ? ` · ${queue.length}` : ""}</a>
+        <button type="button" className="btn btn-sm btn-icon" onClick={close} aria-label="Cerrar el reproductor">✕</button>
+      </div>
     </div>
   );
 }

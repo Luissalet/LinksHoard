@@ -106,6 +106,18 @@ export function updateLink(id, patch) {
   return updated;
 }
 
+/** Put a link back with the id it had. Its text is fetched again by whoever calls. */
+export function restoreLink(id, { url, title = "", notes = "", tags = [], source = "agent" }) {
+  const { link, existing } = createLink({ url, tags, source: SOURCES.includes(source) ? source : "agent" });
+  if (existing) throw Object.assign(new Error("Esa página ya está guardada."), { status: 409, code: "conflict" });
+  transaction(() => {
+    if (ftsEnabled()) db().prepare("DELETE FROM links_fts WHERE link_id = ?").run(link.id);
+    db().prepare("UPDATE links SET id = ?, title = ? WHERE id = ?").run(id, title, link.id);
+    syncFts(getLink(id));
+  });
+  return updateLink(id, { notes });
+}
+
 export function deleteLink(id) {
   const existed = !!db().prepare("SELECT 1 FROM links WHERE id = ?").get(id);
   if (!existed) return false;

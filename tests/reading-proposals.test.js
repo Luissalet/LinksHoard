@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import { after, before, test } from "node:test";
@@ -35,6 +36,30 @@ before(async () => {
   base = `http://127.0.0.1:${server.address().port}`;
 });
 after(() => { server.close(); proposals.close(); close(); fs.rmSync(dir, { recursive: true, force: true }); });
+
+test("a page an agent saves is written down whole and goes away whole; one that was saved already stays", async () => {
+  const last = () => JSON.parse(fs.readFileSync(path.join(dir, "agent_journal.jsonl"), "utf8").trim().split("\n").at(-1));
+  const put = async (body) => (await send("POST", "/api/agent/changes/put", body)).body;
+  const pages = http.createServer((_req, res) => { res.setHeader("content-type", "text/html"); res.end("<title>Muros de tierra</title><p>La cal deja pasar el vapor.</p>"); });
+  await new Promise((done) => pages.listen(0, "127.0.0.1", done));
+  const url = `http://127.0.0.1:${pages.address().port}/muros`;
+  try {
+    const made = await call("save_link", { url, tags: ["obra"], note: "Para la reforma" });
+    const [step] = last().changes;
+    assert.deepEqual([made.existing, last().changes.length, step.uri, step.op, step.path, step.whole], [false, 1, `hoard://links/link/${made.id}`, "insert", "", true]);
+    await call("mark_link", { id: made.id, state: "favorite" });
+    await call("save_link", { url, tags: ["otra"] });
+    assert.equal(last().changes, undefined, "it was saved already");
+    assert.equal((await put({ uri: step.uri, op: "delete" })).ok, true);
+    assert.equal(getLink(made.id), null);
+    assert.equal((await put({ uri: step.uri, op: "insert", value: { ...step.after, favorite: true, queued: true } })).ok, true);
+    const back = getLink(made.id);
+    assert.deepEqual([back.url, back.tags, back.notes, back.favorite], [made.url, ["obra"], "Para la reforma", true]);
+    const list = await call("reading_collections", { create: { name: "Reforma" }, links: [made.id] });
+    assert.deepEqual(last().changes.map((c) => [c.uri, c.op, c.path]), [[`hoard://links/collection/${list.id}`, "insert", ""]]);
+    assert.equal((await put({ uri: `hoard://links/collection/${list.id}`, op: "delete" })).ok, true);
+  } finally { pages.close(); }
+});
 
 test("the changes of an agent on a reading wait apart: some are kept, some discarded and one undone", async () => {
   const link = saved("https://ejemplo.es/muro", "El muro", "La cal deja pasar el vapor. El cemento no.");

@@ -51,3 +51,5 @@ Las herramientas que abren una ventana en el escritorio lo declaran con la anota
 ## Abrir por URI
 
 `x-family.open` resuelve enlaces, documentos y resúmenes hacia el lector. Los localizadores de párrafo y los segmentos `s<n>` abren el lugar correspondiente. `hoard://links/highlight/<id>` selecciona el subrayado. Las direcciones que llegan por el Hub conservan el estado de lectura. Los localizadores de traducción enfocan la traducción guardada cuando existe y llevan al párrafo de origen cuando falta. Capas, sonidos, texto en pantalla y plegados llevan a la lectura.
+
+`GET /api/family/milestones?from=&to=&about=` contesta qué se hizo entre dos fechas, para el anuario del Hub: páginas leídas con su pasaje subrayado y el ritmo de cada colección.

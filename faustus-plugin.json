@@ -1,6 +1,7 @@
 {
   "schema": 1,
   "x-family": {
+    "milestones": {"v": 1},
     "materials": {
       "v": 1,
       "things": [

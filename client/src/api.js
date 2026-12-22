@@ -34,7 +34,12 @@ export const api = {
   saveSearch: (data) => request("POST", "/api/saved-searches", data),
   removeSearch: (id) => request("DELETE", `/api/saved-searches/${id}`),
   deliveryTargets: (app) => request("GET", `/api/passage-delivery-targets${qs({ app })}`),
-  openFamily: (uri, locator) => request("POST", "/api/family/open", { uri, locator, start: true }),
+  // A phone, or a computer that is not the Hub's, has no window to bring: the page goes there itself (hoardGestures.arrive).
+  openFamily: (uri, locator) => request("POST", "/api/family/open", { uri, locator, start: true, mode: globalThis.hoardGestures?.openMode?.() }).then((answer) => {
+    if (!answer?.ok || answer.opened || !answer.url || !globalThis.hoardGestures?.arrive) return answer;
+    globalThis.hoardGestures.arrive(answer);
+    return { ...answer, opened: true };
+  }),
   links: {
     list: (filter) => request("GET", `/api/links${qs(filter)}`),
     get: (id) => request("GET", `/api/links/${id}`),

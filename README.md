@@ -16,11 +16,11 @@ It runs as its own Hoard with its own server, port, data folder and MCP bridge. 
 - Paste a URL, use the bookmarklet, share to the installed PWA on a browser that supports share targets, or call `save_link`. The app stores the link immediately and queues the fetch. `save_link` waits up to 10 seconds for the extraction. Saving is idempotent on a normalised URL (tracking parameters, fragments, default ports and trailing slashes are ignored).
 - PDF, DOCX and EPUB links are read as text (paragraphs rebuilt from the PDF layout, running heads dropped). For an arXiv abstract or HTML page, the app uses the paper's PDF when readable and falls back to the saved page's text otherwise.
 - A Chromium browser extension (`extension/`) captures rendered pages, including pages you are signed in to, or open PDF, DOCX or EPUB files. It sends the content to Links and opens the saved link at fold level 2.
-- Reader with adjustable font size, original URL, site, author and reading time; select text to highlight with an optional note. Mark a paragraph and resume it from the reader or from Continue reading in the inbox. The manual reading queue keeps a chosen order and opens each link at its saved place. Find text within a saved article or its stored translations to open or copy the matching passage.
-- The paginated library filters by site, tag and favourite. Returning from the reader restores the search, filters and page. Save a named search to reopen its section, query, site and tag from any library list. Select several links to add tags, change reading state, archive or restore them from the list.
+- The reader lays the article on a sheet and puts the tags, the notes and each highlight in the margin, beside the words it marks. Choose the letter size and a paper or a night sheet. Selected text can be highlighted, highlighted with a note, kept as a passage or marked as the place you are at; the inbox shows what was left halfway under **Keep reading**. The **reading queue** keeps the order you give it and opens each page at its saved place. Search inside the article and its stored translations, and open or copy the address of each match.
+- The library shows each page as a sheet as long as its text, or in a list by day. It filters by site, tag and favourite, and coming back from the reader keeps the search, the filters and the page. A search can be saved by name and stays in sight in every list. **Choose several** tags, marks, archives or gathers many at once.
 - Full-text search (SQLite FTS5, with an automatic `LIKE` fallback) over title, description, text, notes, tags and video transcripts.
 - Paste a list in the inbox or import a browser bookmarks export (Netscape HTML) in Settings. Existing URLs keep their saved records.
-- **Preview** shows the opening paragraphs in the library and lets you copy the reading’s family address or open the reader. Using the preview keeps your read status.
+- The space bar shows a page, a highlight or a collection without opening it or changing its read state. **Ctrl K** searches every app and offers what can be done with what is in front. Things drag between apps, into a collection and into the shared tray.
 - **Collections** group readings by topic. Add links from a reading, put them in order and share the collection address. File a dossier with the collection's excerpts and open it directly from the collection. **Context for a chat** puts the readings of a collection together as one text: your instructions first, then what you highlighted, cited or noted in each one and as much of its text as fits in the size you choose, or only what talks about a subject. Copy it into any chat or ask Faustus about the collection. From any list, select several links and choose **Gather for a chat**.
 - **Proposals**: an assistant can tidy a reading, a collection or the whole library without touching it. Its changes to titles, notes, tags, state, highlights and the order of a collection wait in their place, and you keep or discard each one. What you keep can be undone.
 - Weekly digest of what was saved since a date, grouped by site.
@@ -57,7 +57,8 @@ The manifest declares what Links takes (a web address: to save the page, or to d
 ### Watches
 - Follow an RSS/Atom feed, a GitHub repository (releases, tags or commits) or a plain page (text diff on every change), each on its own interval.
 - List watches follow the entries of a page without a feed (job offers, products, listings) using an automatically found or user-given CSS selector.
-- Items found by watches can be opened, marked as seen or saved as links. Each watch can save new items automatically.
+- What is new can be opened, marked as seen or saved as links, by itself if you want.
+- **The saved copy** never changes by itself. When a page says something other than what was saved, Links tells you in Watching and in the reader and shows, word by word, what left and what came, the highlights that would be lost and what other apps made with it: documents, decks, audios. Bring it up to date, bring it up to date and redo what came from it, or keep yours. What somebody edited afterwards is not redone by itself, earlier copies are kept and you can go back to any of them. See [docs/SAVED_COPY.md](docs/SAVED_COPY.md).
 
 ### Save a whole site
 - Map a site or section from its sitemaps and links, with include/exclude patterns, then save the pages as links in a background job that honours `robots.txt`, skips saved pages, and can be resumed or cancelled. Removing a job from the history keeps its saved links.
@@ -89,7 +90,7 @@ The manifest declares what Links takes (a web address: to save the page, or to d
 
 ## How to run it
 
-Requires Node.js 22.13 or later with built-in `node:sqlite`. To run locally, use Node.js directly without Docker. The web interface is in Spanish. Install the Node dependencies and build the web interface before starting the server.
+Requires Node.js 22.13 or later with built-in `node:sqlite`. To run locally, use Node.js directly without Docker. The web interface is in Spanish and English, following the browser, with a light and a dark theme. Install the Node dependencies and build the web interface before starting the server.
 
 ```sh
 git clone https://github.com/Luissalet/LinksHoard.git
@@ -135,6 +136,7 @@ The shared fetcher checks the destination at every redirect and blocks private a
 - The stdio MCP bridge (`server/mcp.js`, also `npm run mcp`) proxies tool calls to the running app without opening the database. `GET /api/health` identifies the service as `links-hoard`. `GET /api/agent/tools` lists tools, input schemas and Spanish synonyms. `POST /api/agent/call` takes `{ "name": "…", "arguments": {} }` and requires the app's Bearer token.
 - MCP tools for saving and reading (`save_link`, `list_links`, `search_links`, `read_link`, `read_link_paragraphs`, `ask_link`, `fold_link`, `fold_read`, `translate_link`, `edit_link`, `tag_link`, `mark_link`, `add_highlight`, `refetch_link`, `delete_link`, `list_tags`, `link_digest`, `resurface`, `reading_plan`, `highlights_to_cards`, `import_video_transcript`).
 - MCP tools for watches (`watch_add`, `watch_list_preview`, `watch_list`, `watch_items`, `watch_check`, `watch_dismiss`, `watch_remove`).
+- MCP tools for the saved copy: `page_changes` says what changed and what depends on it, `page_update` brings it up to date, keeps the one that was read or goes back to an earlier one.
 - MCP tools for site mapping and crawling (`map_site`, `crawl_site`, `crawl_status`, `crawl_delete`).
 - MCP tools for downloads and sessions (`media_download`, `media_status`, `media_cancel`, `media_retry`, `media_probe`, `media_info`, `media_subtitles`, `media_audio_for_asr`, `media_tools`, `media_delete`, `site_sessions`, `site_login`, `site_logout`, `read_post`).
 - MCP tools for video (`link_video`, `link_video_analyze`, `link_video_search`, `video_digest`, `video_digest_read`, `video_digests`, `video_ask`, `video_find`, `video_frame`).

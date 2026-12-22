@@ -47,8 +47,8 @@ export default function FamilyRelated({ linkId, title, onCount, notify }) {
   }, [en, notify, onCount]);
 
   return (
-    <section id="reader-related" tabIndex={-1} className="family-related mb-[72px]">
-      {slow && <p className="help mb-2" role="status">{en ? "Still looking…" : "Sigue buscando…"}</p>}
+    <section id="reader-related" tabIndex={-1} className="family-related">
+      {slow && <p className="t3 mb-2" role="status">{en ? "Still looking…" : "Sigue buscando…"}</p>}
       <hoard-related ref={panel} uri={`hoard://links/link/${encodeURIComponent(linkId)}`} item-title={title} lang={en ? "en" : "es"} limit="6" />
     </section>
   );

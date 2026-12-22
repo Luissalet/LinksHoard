@@ -1,51 +1,28 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { L } from "../lang.js";
+import { Section } from "./ui.jsx";
 import { LoginButton } from "./SiteLogin.jsx";
 
-export const DIGEST_STATUS = {
-  none: "Sin digest todavía.",
-  queued: "En cola…",
-  running: "Procesando…",
-  done: "Listo.",
-  partial: "Listo con huecos (mira los avisos).",
-  failed: "Falló.",
-};
-const STAGES = { media: "vídeo y transcripción", metadata: "datos de la publicación", visual: "recorrido de la imagen", frames: "fotogramas",
-  ocr: "texto en pantalla", vision: "descripción de planos", sound: "banda sonora (música y efectos)", chapters: "capítulos", summary: "resumen con el modelo local", sheets: "mosaico", write: "escritura" };
-const TABS = [
-  { level: "brief", label: "Ficha e índice" },
-  { level: "visual", label: "Pantalla (OCR)" },
-  { level: "repositories", label: "GitHub" },
-  { level: "sound", label: "Qué suena" },
-  { level: "transcript", label: "Transcripción" },
-];
+export const DIGEST_STATUS = { none: ["Sin pasar a texto", "Not turned into text"], queued: ["En cola", "Queued"], running: ["Trabajando", "Working"], done: ["Listo", "Ready"], partial: ["Listo, con huecos", "Ready, with gaps"], failed: ["Ha fallado", "Failed"] };
+export const STAGES = { media: ["vídeo y transcripción", "video and transcript"], metadata: ["datos de la publicación", "data of the post"], visual: ["recorrido de la imagen", "going through the image"], frames: ["fotogramas", "frames"],
+  ocr: ["texto en pantalla", "text on screen"], vision: ["descripción de planos", "describing the shots"], sound: ["qué suena", "what it sounds like"], chapters: ["capítulos", "chapters"], summary: ["resumen", "summary"], sheets: ["mosaico", "contact sheet"], write: ["escritura", "writing"] };
+const TABS = [["brief", "Ficha", "Card"], ["visual", "En pantalla", "On screen"], ["repositories", "GitHub", "GitHub"], ["sound", "Qué suena", "Sound"], ["transcript", "Transcripción", "Transcript"]];
 const fmt = (n) => (n >= 10000 ? `${Math.round(n / 1000)}k` : n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(n ?? 0));
 
-/** The layered digest of a video for an assistant (server/videodigest.js): state, cost in tokens, contact sheet, layers and questions. */
 function Repositories({ groups, linkId }) {
   return (
-    <div className="mt-3 max-h-[520px] space-y-3 overflow-auto text-[13px]" data-testid="digest-repositories">
-      <p className="help">Referencias del texto original y del OCR. Comprueba las citas antes de usar los enlaces.</p>
+    <div className="capa repos" data-testid="digest-repositories">
       {groups.map(({ name, status, url, citations }) => (
-        <article className="rounded-md border p-3" style={{ borderColor: "var(--line)", overflowWrap: "anywhere" }} key={status + name}>
-          {url ? <a href={url} target="_blank" rel="noreferrer" className="font-semibold underline">{name}</a>
-            : <><strong>{name}…</strong> <span className="chip chip-warn">Recortada</span></>}
-          <ul className="mt-2 space-y-2">
-            {citations.map((c, i) => (
-              <li key={i}>
-                {c.ref === "p0" ? <span className="chip">{c.label}</span>
-                  : <a className="chip underline" href={c.file ? api.videoDigest.fileUrl(linkId, c.file) : api.videoDigest.frameUrl(linkId, c.photo ?? c.t_s)}
-                      target="_blank" rel="noreferrer" title="Abrir imagen de origen">{c.label}</a>}
-                <q className="ml-2 whitespace-pre-wrap">{c.quote}</q>
-              </li>
-            ))}
-          </ul>
-        </article>
-      ))}
+        <div key={status + name}>
+          {url ? <a href={url} target="_blank" rel="noreferrer" className="enl medio">{name}</a> : <span className="medio">{name}… <span className="t3">{L("cortado", "cut")}</span></span>}
+          <ul>{citations.map((c, i) => <li key={i} className="t2">{c.ref === "p0" ? c.label : <a className="enl" href={c.file ? api.videoDigest.fileUrl(linkId, c.file) : api.videoDigest.frameUrl(linkId, c.photo ?? c.t_s)} target="_blank" rel="noreferrer">{c.label}</a>} <q>{c.quote}</q></li>)}</ul>
+        </div>))}
     </div>
   );
 }
 
+/** The video as text in layers (server/videodigest.js): what it says, shows and sounds like, ready to be read, copied or asked. */
 export default function VideoDigest({ linkId, kind, notify }) {
   const [view, setView] = useState(null);
   const [focus, setFocus] = useState("");
@@ -56,7 +33,6 @@ export default function VideoDigest({ linkId, kind, notify }) {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState(null);
   const [asking, setAsking] = useState(false);
-
   const load = useCallback(async () => {
     try { const v = await api.videoDigest.get(linkId); setView(v); if (v.focus && !focus) setFocus(v.focus); } catch { /* optional panel */ }
   }, [linkId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -70,107 +46,52 @@ export default function VideoDigest({ linkId, kind, notify }) {
   const ready = view && ["done", "partial"].includes(view.status);
   useEffect(() => {
     let active = true;
-    setText("");
-    setRepositories([]);
-    if (!ready) return;
-    api.videoDigest.get(linkId, tab).then((v) => {
-      if (!active) return;
-      setText(v.text || "");
-      setRepositories(v.repositories || []);
-    }).catch(() => { if (active) setText("No se pudo leer esta capa."); });
+    setText(""); setRepositories([]);
+    if (!ready) return undefined;
+    api.videoDigest.get(linkId, tab).then((v) => { if (active) { setText(v.text || ""); setRepositories(v.repositories || []); } }).catch(() => { if (active) setText(L("No se ha podido leer", "Could not read it")); });
     return () => { active = false; };
   }, [ready, tab, linkId, view?.finished_at]);
-
   if (!view) return null;
   if (view.status === "none" && kind !== "video" && !view.video_candidate) return null;
 
   const start = async (extra = {}) => {
     setBusy(true);
-    try { setView(await api.videoDigest.run(linkId, { focus: focus.trim() || undefined, ...extra })); notify({ kind: "ok", text: "Digest en marcha." }); }
-    catch (e) { notify({ kind: "error", text: e.message }); } finally { setBusy(false); }
+    try { setView(await api.videoDigest.run(linkId, { focus: focus.trim() || undefined, ...extra })); } catch (e) { notify({ kind: "error", text: e.message }); } finally { setBusy(false); }
   };
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(text); notify({ kind: "ok", text: "Copiado." }); } catch { notify({ kind: "error", text: "No se pudo copiar." }); }
-  };
+  const copy = async () => { try { await navigator.clipboard.writeText(text); notify({ kind: "ok", text: L("Copiado", "Copied") }); } catch { notify({ kind: "error", text: L("No se ha podido copiar", "Could not copy") }); } };
   const ask = async (e) => {
     e.preventDefault();
     if (!question.trim()) return;
-    setAsking(true);
-    setAnswer(null);
+    setAsking(true); setAnswer(null);
     try { setAnswer(await api.videoDigest.ask(linkId, question.trim())); } catch (err) { notify({ kind: "error", text: err.message }); } finally { setAsking(false); }
   };
-
-  const t = view.stats?.tokens || {};
-  const notes = view.stats?.notes || [];
+  const s = view.stats || {}, t = s.tokens || {}, notes = s.notes || [], fresh = ["none", "failed"].includes(view.status);
+  const facts = ready ? [s.media === "photos" ? L(`${s.photos} fotos`, `${s.photos} photos`) : s.chapters ? L(`${s.chapters} capítulos, ${s.distinct_frames} planos`, `${s.chapters} chapters, ${s.distinct_frames} shots`) : "", s.ocr_frames ? L(`${s.ocr_frames} con texto`, `${s.ocr_frames} with text`) : "", s.focus_photo ? L(`la ${s.focus_photo} es la del enlace`, `number ${s.focus_photo} is the link's`) : ""].filter(Boolean).join(", ") : "";
   return (
-    <section className="mt-8 border-t pt-6" style={{ borderColor: "var(--line)" }} data-testid="video-digest">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-[16px] font-semibold">Digest para asistentes</h2>
-        {ready && <span className="help text-[12px]">{view.dir}</span>}
-      </div>
-      <p className="help mt-1 text-[13px]">
-        El vídeo se procesa en este equipo (transcripción, texto en pantalla, capítulos) y queda en texto por capas para que un asistente lo lea sin gastar miles de tokens en fotogramas.
-      </p>
-      <div className="mt-3 flex flex-wrap items-center gap-2">
-        <input className="field field-sm min-w-[240px] flex-1" placeholder="Foco opcional: qué buscas en el vídeo" value={focus} onChange={(e) => setFocus(e.target.value)} disabled={running} />
-        {view.status === "none" || view.status === "failed"
-          ? <button type="button" className="btn btn-sm btn-primary" disabled={busy || running} onClick={() => start()}>Generar digest</button>
-          : <button type="button" className="btn btn-sm" disabled={busy || running} onClick={() => start({ force: true })}>Regenerar</button>}
-      </div>
-      <p className="help mt-2" data-testid="digest-status">
-        {DIGEST_STATUS[view.status] || view.status}
-        {running && view.stage ? <> Etapa: {STAGES[view.stage] || view.stage}.</> : null}
-        {running && view.detail ? <> {view.detail}</> : null}
-        {view.status === "failed" && view.error ? <> {view.error}</> : null}
-      </p>
+    <Section title={L("En texto, para un asistente", "As text, for an assistant")} data-testid="video-digest">
+      <form className="fila" onSubmit={(e) => { e.preventDefault(); start(fresh ? {} : { force: true }); }}>
+        <input className="h-campo" placeholder={L("Qué buscas en él, si algo", "What you look for in it, if anything")} aria-label={L("Qué buscas en el vídeo", "What you look for in the video")} value={focus} onChange={(e) => setFocus(e.target.value)} disabled={running} />
+        <button type="submit" className="h-btn" disabled={busy || running}>{fresh ? L("Pasar a texto", "Turn into text") : L("Hacerlo de nuevo", "Do it again")}</button>
+      </form>
+      {(running || view.status === "failed" || view.status === "partial") && <p className={`mt-2 ${running ? "h-carga" : view.status === "failed" ? "mal" : "t3"}`} data-testid="digest-status">{[L(...DIGEST_STATUS[view.status]), running && view.stage && L(...STAGES[view.stage] || [view.stage, view.stage]), running && view.detail, view.status === "failed" && view.error].filter(Boolean).join(", ")}</p>}
       {view.status === "failed" && view.login && <LoginButton login={view.login} onSaved={() => start()} className="mt-2" />}
-      {ready && (
-        <>
-          <div className="mt-3 flex flex-wrap gap-2 text-[12px]" data-testid="digest-tokens">
-            <span className="chip chip-ok">Ficha + índice ≈ {fmt(t.brief)} tokens</span>
-            <span className="chip">Todo ≈ {fmt(t.full)}</span>
-            {t.overview_image ? <span className="chip">Mosaico ≈ {fmt(t.overview_image)}</span> : null}
-            {t.naive_5s ? <span className="chip chip-warn">Fotograma cada 5 s ≈ {fmt(t.naive_5s)}</span> : null}
-            {t.photos_image ? <span className="chip chip-warn">Mirar las fotos ≈ {fmt(t.photos_image)}</span> : null}
-            {view.stats?.media === "photos"
-              ? <span className="chip">{view.stats.photos} fotos · {view.stats.ocr_frames} con texto{view.stats.focus_photo ? ` · la ${view.stats.focus_photo} es la del enlace` : ""}</span>
-              : view.stats?.chapters ? <span className="chip">{view.stats.chapters} capítulos · {view.stats.distinct_frames} planos · {view.stats.ocr_frames} con texto</span> : null}
-          </div>
-          {notes.length > 0 && <ul className="help mt-2 list-disc pl-5 text-[12px]">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
-          {view.files?.overview && (
-            <a href={api.videoDigest.fileUrl(linkId, "overview.jpg")} target="_blank" rel="noreferrer" className="mt-3 block">
-              <img src={api.videoDigest.fileUrl(linkId, "overview.jpg")} alt={view.stats?.media === "photos" ? "Mosaico de fotos con su número" : "Mosaico de fotogramas con su tiempo"} loading="lazy" style={{ maxHeight: 360, maxWidth: "100%", borderRadius: 6 }} />
-            </a>
-          )}
-          <div className="mt-4 flex flex-wrap items-center gap-2" role="tablist">
-            {TABS.map((x) => (
-              <button key={x.level} type="button" role="tab" aria-selected={tab === x.level} className={`btn btn-sm${tab === x.level ? " btn-primary" : ""}`} onClick={() => setTab(x.level)}>{x.label}</button>
-            ))}
-            <button type="button" className="btn btn-sm" disabled={!text} onClick={copy}>Copiar</button>
-          </div>
-          {tab === "repositories" && repositories.length ? <Repositories groups={repositories} linkId={linkId} /> :
-          <pre className="mt-3 max-h-[520px] overflow-auto whitespace-pre-wrap rounded-md p-3 text-[13px]" style={{ background: "var(--panel, rgba(127,127,127,.08))" }} data-testid="digest-text">{text || "…"}</pre>}
-          <form onSubmit={ask} className="mt-4 flex flex-wrap items-center gap-2">
-            <input className="field field-sm min-w-[240px] flex-1" placeholder="Pregúntale al vídeo (responde con citas y minuto)" value={question} onChange={(e) => setQuestion(e.target.value)} />
-            <button type="submit" className="btn btn-sm" disabled={asking || !question.trim()}>{asking ? "Pensando…" : "Preguntar"}</button>
-          </form>
-          {answer && (
-            <div className="mt-3 text-[14px]" data-testid="digest-answer">
-              {answer.sentences?.length ? answer.sentences.map((s, i) => (
-                <p key={i} className="mb-2">
-                  {s.text}{" "}
-                  {s.citations.map((c) => (
-                    <a key={`${c.ref}-${c.quote}`} className="chip mr-1 text-[11px]" href={api.videoDigest.frameUrl(linkId, c.start_s)} target="_blank" rel="noreferrer" title={`«${c.quote}»`}>
-                      {c.time} · {c.kind === "screen" ? "pantalla" : "voz"}
-                    </a>
-                  ))}
-                </p>
-              )) : <p className="help">{answer.message || "El vídeo no responde a eso."}</p>}
-              {answer.rejected_sentences ? <p className="help text-[12px]">Se descartaron {answer.rejected_sentences} frases con citas que no aparecen en el vídeo.</p> : null}
-            </div>
-          )}
-        </>
-      )}
-    </section>
+      {ready && <>
+        <p className="t3 f1 mt-2" data-testid="digest-tokens">{[facts, L(`la ficha ocupa ${fmt(t.brief)} tokens y todo, ${fmt(t.full)}`, `the card takes ${fmt(t.brief)} tokens and everything, ${fmt(t.full)}`), t.naive_5s ? L(`verlo fotograma a fotograma, ${fmt(t.naive_5s)}`, `watching it frame by frame, ${fmt(t.naive_5s)}`) : "", t.photos_image ? L(`mirar las fotos, ${fmt(t.photos_image)}`, `looking at the photos, ${fmt(t.photos_image)}`) : ""].filter(Boolean).join(". ")}</p>
+        {notes.length > 0 && <ul className="t3 f1">{notes.map((n) => <li key={n}>{n}</li>)}</ul>}
+        {view.files?.overview && <a href={api.videoDigest.fileUrl(linkId, "overview.jpg")} target="_blank" rel="noreferrer" className="mosaico"><img src={api.videoDigest.fileUrl(linkId, "overview.jpg")} alt={s.media === "photos" ? L("Mosaico de fotos con su número", "Contact sheet of photos with their number") : L("Mosaico de fotogramas con su tiempo", "Contact sheet of frames with their time")} loading="lazy" /></a>}
+        <div className="fila mt-3"><div className="h-seg" role="tablist">{TABS.map(([level, es, en]) => <button key={level} type="button" role="tab" aria-selected={tab === level} onClick={() => setTab(level)}>{L(es, en)}</button>)}</div><span className="crece" /><button type="button" className="h-btn h-btn-s" disabled={!text} onClick={copy} title={view.dir}>{L("Copiar", "Copy")}</button></div>
+        {tab === "repositories" && repositories.length ? <Repositories groups={repositories} linkId={linkId} /> : <pre className="capa" data-testid="digest-text">{text || " "}</pre>}
+        <form onSubmit={ask} className="fila mt-3">
+          <input className="h-campo" placeholder={L("Preguntarle al vídeo", "Ask the video")} aria-label={L("Pregunta al vídeo", "Question to the video")} value={question} onChange={(e) => setQuestion(e.target.value)} />
+          <button type="submit" className="h-btn" disabled={asking || !question.trim()}>{L("Preguntar", "Ask")}</button>
+        </form>
+        {asking && <p className="h-carga mt-2">{L("Buscando en el vídeo", "Looking in the video")}</p>}
+        {answer && <div data-testid="digest-answer">
+          {answer.sentences?.length ? answer.sentences.map((x, i) => <p key={i} className="respuesta">{x.text}{" "}{x.citations.map((c) => <a key={`${c.ref}-${c.quote}`} className="article-citation num" href={api.videoDigest.frameUrl(linkId, c.start_s)} target="_blank" rel="noreferrer" title={`«${c.quote}», ${c.kind === "screen" ? L("en pantalla", "on screen") : L("de voz", "spoken")}`}>{c.time}</a>)}</p>)
+            : <p className="t2 mt-2">{answer.message || L("El vídeo no responde a eso", "The video does not answer that")}</p>}
+          {answer.rejected_sentences ? <p className="t3 f1 mt-1">{L(`${answer.rejected_sentences} frases fuera: citaban algo que no está en el vídeo`, `${answer.rejected_sentences} sentences left out: they quoted something not in the video`)}</p> : null}
+        </div>}
+      </>}
+    </Section>
   );
 }

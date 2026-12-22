@@ -1,7 +1,9 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
-import { useAction, ConfirmDialog } from "../components/ui.jsx";
+import { L } from "../lang.js";
+import { ConfirmDialog, Dialogo, Menu, useAction } from "../components/ui.jsx";
+import { Ic } from "../components/icons.jsx";
 import VideoInsight from "../components/VideoInsight.jsx";
 import VideoDigest from "../components/VideoDigest.jsx";
 import ArticleQuestions from "../components/ArticleQuestions.jsx";
@@ -16,13 +18,19 @@ import ReaderStatus from "../components/ReaderStatus.jsx";
 import FamilyLinks, { hasFamilyUri } from "../components/FamilyLinks.jsx";
 import ListenPanel from "../components/ListenPanel.jsx";
 import FoldView, { FOLD_LEVELS } from "../components/FoldView.jsx";
+import Cambios, { Comparado, day, usePageChanges } from "../components/Cambios.jsx";
+import Margen from "../components/Margen.jsx";
+import { typeOf } from "../components/LinkRow.jsx";
+import { findMarks, slices } from "../marks.js";
+import { asThing } from "../gestures.js";
 import { formatDate, isMediaUrl, kindLabel, readingTime } from "../format.js";
 import { useCopilotRefresh } from "../useCopilotRefresh.js";
+import { useProposals } from "../useProposals.js";
 import { COPILOT_CONTEXT } from "../hoard-copilot.js";
 
 const FONT_SIZES = [15, 17, 19, 22];
-const LANGUAGES = [["es", "Español"], ["en", "Inglés"], ["fr", "Francés"], ["de", "Alemán"], ["it", "Italiano"], ["pt", "Portugués"], ["ca", "Catalán"],
-  ["gl", "Gallego"], ["eu", "Euskera"], ["nl", "Neerlandés"], ["ja", "Japonés"], ["zh", "Chino"]];
+export const LANGUAGES = [["es", "Español", "Spanish"], ["en", "Inglés", "English"], ["fr", "Francés", "French"], ["de", "Alemán", "German"], ["it", "Italiano", "Italian"], ["pt", "Portugués", "Portuguese"], ["ca", "Catalán", "Catalan"],
+  ["gl", "Gallego", "Galician"], ["eu", "Euskera", "Basque"], ["nl", "Neerlandés", "Dutch"], ["ja", "Japonés", "Japanese"], ["zh", "Chino", "Chinese"]];
 const TRANSLATE_STEP = 20;
 
 /** Bilingual reading: stored translations first, then the missing paragraphs in steps, shown as they arrive. */
@@ -69,37 +77,56 @@ function useTranslation(link, notify) {
   return { lang, items, progress, start, stop };
 }
 
-function HighlightPopover({ rect, onSave, onClose, onPassage, onReadingPoint, en }) {
+/** What can be done with the words that are selected, beside them. */
+function Seleccion({ rect, onSave, onNote, onClose, onPassage, onReadingPoint }) {
   if (!rect) return null;
   return (
-    <div
-      className="fixed z-20 flex w-max max-w-[calc(100vw-16px)] flex-wrap gap-1 rounded-md border bg-white p-1 shadow-lg"
-      onMouseDown={(event) => event.preventDefault()} onMouseUp={(event) => event.stopPropagation()}
-      style={{ left: Math.max(8, Math.min(rect.left, window.innerWidth - 350)), top: Math.max(8, rect.top - 44), borderColor: "var(--line)" }}
-    >
-      <button type="button" className="btn btn-sm btn-primary" onClick={onSave}>{en ? "Highlight" : "Subrayar"}</button>
-      {onPassage && <button type="button" className="btn btn-sm" onClick={onPassage}>{en ? "Add passage" : "Añadir pasaje"}</button>}
-      {onReadingPoint && <button type="button" className="btn btn-sm" onClick={onReadingPoint}>{en ? "Mark place" : "Marcar punto"}</button>}
-      <button type="button" className="btn btn-sm" onClick={onClose} aria-label={en ? "Close" : "Cerrar"}>✕</button>
+    <div className="h-suelto seleccion" role="toolbar" aria-label={L("Con lo seleccionado", "With the selection")} onMouseDown={(event) => event.preventDefault()} onMouseUp={(event) => event.stopPropagation()}
+      style={{ left: Math.max(8, Math.min(rect.left, window.innerWidth - 390)), top: Math.max(8, rect.top - 46) }}>
+      <button type="button" className="h-btn h-btn-1" onClick={onSave}>{L("Subrayar", "Highlight")}</button>
+      <button type="button" className="h-btn h-btn-0" onClick={onNote}>{L("Con nota", "With a note")}</button>
+      {onPassage && <button type="button" className="h-btn h-btn-0" onClick={onPassage}>{L("Pasaje", "Passage")}</button>}
+      {onReadingPoint && <button type="button" className="h-btn h-btn-0" onClick={onReadingPoint}>{L("Voy por aquí", "I am here")}</button>}
+      <button type="button" className="h-btn h-btn-0 h-btn-i" onClick={onClose} aria-label={L("Cerrar", "Close")}><Ic n="cerrar" /></button>
     </div>
   );
 }
 
-export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment, fromFamily, returnTo, translationLang }) {
+const PANELS = { buscar: ["Buscar en el texto", "Find in the text"], preguntar: ["Preguntar al artículo", "Ask the article"], pasajes: ["Pasajes", "Passages"], relacionado: ["Relacionado", "Related"], cambios: ["Copia guardada", "Saved copy"] };
+
+export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment, fromFamily, returnTo, translationLang, openPanel }) {
   const { notify, refresh: refreshApp } = useApp();
   const [link, setLink] = useState(null);
   const [failure, setFailure] = useState(null);
   const [arrival, setArrival] = useState("");
   const [relatedCount, setRelatedCount] = useState(0);
   const [documentResult, setDocumentResult] = useState(null);
-  const [passagesOpen, setPassagesOpen] = useState(false);
+  const [panel, setPanel] = useState(PANELS[openPanel] ? openPanel : "");
   const [markingPoint, setMarkingPoint] = useState(false);
-  const [referencesOpen, setReferencesOpen] = useState(false);
-  const [findOpen, setFindOpen] = useState(false);
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [passages, setPassages] = useState(null);
   const [passagesFailed, setPassagesFailed] = useState(false);
   const [passageBusy, setPassageBusy] = useState(false);
+  const [highlights, setHighlights] = useState([]);
+  const [fontIdx, setFontIdx] = useState(() => Math.min(3, Number(localStorage.getItem("links.letter") ?? 1) || 0));
+  const [night, setNight] = useState(() => localStorage.getItem("links.sheet") === "night");
+  const [notes, setNotes] = useState("");
+  const noteState = useRef({ value: "", baseline: "", loaded: false });
+  noteState.current.value = notes;
+  const [selection, setSelection] = useState(null);
+  const [pendingDelete, setPendingDelete] = useState(null);
+  const [run, busy] = useAction(notify);
+  const heading = useRef(null), textRef = useRef(null), root = useRef(null), bodyRef = useRef(null);
+  const [activeParagraph, setActiveParagraph] = useState(null);
+  const [level, setLevel] = useState(() => Math.min(5, Math.max(1, Number(foldLevel) || 1)));
+  const [foldLang, setFoldLang] = useState("es");
+  const [targetLang, setTargetLang] = useState("es");
+  const [pendingFocus, setPendingFocus] = useState(null);
+  const [noteFor, setNoteFor] = useState(null);
+  const translation = useTranslation(link, notify);
+  const changes = usePageChanges(linkId, notify);
+  const toggle = (name) => setPanel((p) => (p === name ? "" : name));
+  useEffect(() => { if (PANELS[openPanel]) setPanel(openPanel); }, [openPanel]);
 
   const getPassages = useCallback(async () => {
     setPassagesFailed(false);
@@ -107,23 +134,6 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     catch { setPassagesFailed(true); }
   }, [linkId]);
   useEffect(() => { getPassages(); }, [getPassages]);
-  const heading = useRef(null);
-  const [highlights, setHighlights] = useState([]);
-  const [fontIdx, setFontIdx] = useState(1);
-  const [tagInput, setTagInput] = useState("");
-  const [notes, setNotes] = useState("");
-  const noteState = useRef({ value: "", baseline: "", loaded: false });
-  noteState.current.value = notes;
-  const [selection, setSelection] = useState(null);
-  const [pendingDelete, setPendingDelete] = useState(null);
-  const [run, busy] = useAction(notify);
-  const textRef = useRef(null);
-  const [activeParagraph, setActiveParagraph] = useState(null);
-  const [level, setLevel] = useState(() => Math.min(5, Math.max(1, Number(foldLevel) || 1)));
-  const [foldLang, setFoldLang] = useState("es");
-  const [targetLang, setTargetLang] = useState("es");
-  const [pendingFocus, setPendingFocus] = useState(null);
-  const translation = useTranslation(link, notify);
   useEffect(() => {
     if (!link?.article_source?.paragraphs.length) return;
     const preferred = translationLang || sessionStorage.getItem(`links.translation.${link.id}`);
@@ -138,7 +148,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     if (!id || !link?.article_source) return;
     // A paragraph id carries the start of the text's version (p-<16 hex>-<n>): without `version` (a passage of the memory) the id alone must exist.
     if ((version && version !== link.article_source.version) || !link.article_source.paragraphs.some((p) => p.id === id)) {
-      notify({ kind: "error", text: "Esta cita pertenece a otra versión del artículo. Vuelve a preguntar sobre el texto actual." });
+      notify({ kind: "error", text: L("Esa cita es de otra versión del artículo", "That quote belongs to another version of the article") });
       return;
     }
     setActiveParagraph(id);
@@ -146,11 +156,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     element?.focus({ preventScroll: true });
     element?.scrollIntoView({ block: "center", behavior: "instant" });
   }, [link?.article_source, notify]);
-  useEffect(() => {
-    if (!fromFamily) focusParagraph(paragraphId, sourceVersion);
-  }, [fromFamily, paragraphId, sourceVersion, focusParagraph]);
+  useEffect(() => { if (!fromFamily) focusParagraph(paragraphId, sourceVersion); }, [fromFamily, paragraphId, sourceVersion, focusParagraph]);
 
-  // Plegar: an item of a folded level opens its paragraph in the full text
+  // folding: an item of a folded level opens its paragraph in the full text
   const openParagraph = useCallback((id) => { setLevel(1); setPendingFocus(id); }, []);
   useEffect(() => {
     if (level !== 1 || !pendingFocus || !link?.article_source) return;
@@ -160,7 +168,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   // keys: 1-5 a level, + or = more detail, - less detail (not while typing)
   useEffect(() => {
     const onKey = (e) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.ctrlKey || e.metaKey || e.altKey || document.querySelector("dialog[open]")) return;
       const t = e.target;
       if (t && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName))) return;
       if (/^[1-5]$/.test(e.key)) setLevel(Number(e.key));
@@ -185,8 +193,8 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     element?.scrollIntoView({ block: "center", behavior: "instant" });
   }, [fromFamily, highlightId, highlights]);
   const [foldReload, setFoldReload] = useState(0);
-  const addNote = async (paragraphId, text, note) => {
-    const created = await run(() => api.highlights.create(linkId, { text, note }), "Nota guardada.");
+  const addNote = async (paragraph, text, note) => {
+    const created = await run(() => api.highlights.create(linkId, { text, note }), L("Nota guardada", "Note saved"));
     if (created) { setHighlights((h) => [...h, created]); setFoldReload((n) => n + 1); }
     return Boolean(created);
   };
@@ -204,10 +212,10 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     noteState.current.baseline = data.notes || "";
     noteState.current.loaded = true;
   }, [linkId]);
-
-  useEffect(() => {
-    if (link && !link.read_at && !fromFamily) api.links.read(linkId).then(refreshApp).catch(() => {});
-  }, [link?.id, link?.read_at, fromFamily, linkId, refreshApp]);
+  useEffect(() => { load(); }, [load]);
+  useCopilotRefresh(load);
+  const proposed = useProposals(`hoard://links/link/${linkId}`, root, load, Boolean(link));
+  useEffect(() => { if (link && !link.read_at && !fromFamily) api.links.read(linkId).then(refreshApp).catch(() => {}); }, [link?.id, link?.read_at, fromFamily, linkId, refreshApp]);
 
   const title = link?.title || link?.url;
   const missingPlace = Boolean(link && fromFamily && (paragraphId
@@ -226,18 +234,11 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     const timeout = setTimeout(() => target.removeAttribute("data-hoard-arrived"), 4000);
     return () => { clearTimeout(timeout); target.removeAttribute("data-hoard-arrived"); };
   }, [fromFamily, title, highlightId, paragraphId, segment, level, missingPlace, translatedArrival]);
-  useEffect(() => { load(); }, [load]);
-  useCopilotRefresh(load);
   useEffect(() => {
-    const context = event => Object.assign(event.detail, {
-      link_id: linkId, notes: noteState.current.value,
-      notes_dirty: noteState.current.value !== noteState.current.baseline,
-      selection: selection?.text || "",
-    });
+    const context = (event) => Object.assign(event.detail, { link_id: linkId, notes: noteState.current.value, notes_dirty: noteState.current.value !== noteState.current.baseline, selection: selection?.text || "" });
     window.addEventListener(COPILOT_CONTEXT, context);
     return () => window.removeEventListener(COPILOT_CONTEXT, context);
   }, [linkId, selection]);
-
   useEffect(() => {
     if (!link || link.fetch_status !== "pending") return undefined;
     const t = setInterval(load, 2000);
@@ -252,10 +253,10 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     if (sel.anchorNode?.parentElement?.closest("[data-translation]") || sel.focusNode?.parentElement?.closest("[data-translation]")) { setSelection(null); return; }
     const rect = sel.getRangeAt(0).getBoundingClientRect();
     const paragraphOf = (node) => (node?.nodeType === 1 ? node : node?.parentElement)?.closest(".reader-paragraph")?.id;
-    const start = paragraphOf(sel.anchorNode);
-    const end = paragraphOf(sel.focusNode);
+    const start = paragraphOf(sel.anchorNode), end = paragraphOf(sel.focusNode);
     setSelection({ text, rect, paragraphId: start && start === end ? start : null });
   };
+  const dropSelection = () => { setSelection(null); window.getSelection()?.removeAllRanges(); };
 
   const changePassages = async (operation, open = false) => {
     if (passageBusy) return;
@@ -264,11 +265,10 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
       const result = await operation();
       setPassages(result.items);
       setPassagesFailed(false);
-      if (open) setPassagesOpen(true);
+      if (open) setPanel("pasajes");
     } catch (error) { notify({ kind: "error", text: error.message }); }
     finally { setPassageBusy(false); }
   };
-
   const collectPassage = (input) => changePassages(() => api.links.addPassage(linkId, input), true);
   const openPassage = (item) => {
     const { locator, revision, uri } = item.source;
@@ -282,10 +282,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     } else {
       const id = uri.split("/").at(-1);
       const target = document.getElementById(`highlight-${id}`);
-      if (!target) {
-        notify({ kind: "error", text: en ? "This highlight is no longer available." : "Este subrayado ya no está disponible." });
-        return;
-      }
+      if (!target) { notify({ kind: "error", text: L("Ese subrayado ya no está", "That highlight is gone") }); return; }
       params.set("highlight", id);
       target.focus({ preventScroll: true });
       target.scrollIntoView({ block: "center" });
@@ -294,131 +291,94 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     if (window.location.hash !== next) window.location.hash = next;
   };
 
-  const saveHighlight = async () => {
+  const saveHighlight = async (withNote) => {
     if (!selection) return;
-    const created = await run(() => api.highlights.create(linkId, { text: selection.text }), "Subrayado guardado.");
-    if (created) setHighlights((h) => [...h, created]);
-    setSelection(null);
-    window.getSelection()?.removeAllRanges();
+    const created = await run(() => api.highlights.create(linkId, { text: selection.text }));
+    if (created) { setHighlights((h) => [...h, created]); if (withNote) setNoteFor(created.id); else notify({ kind: "ok", text: L("Subrayado", "Highlighted"), undo: () => removeHighlight(created.id) }); }
+    dropSelection();
   };
-
   const removeHighlight = async (id) => {
     setPendingDelete(null);
-    await run(() => api.highlights.remove(id), "Subrayado borrado.");
-    setHighlights((h) => h.filter((x) => x.id !== id));
+    if (await run(() => api.highlights.remove(id), L("Subrayado borrado", "Highlight deleted"))) setHighlights((h) => h.filter((x) => x.id !== id));
   };
-
   // Highlights to Hypatia flashcards, through the hub. The server answers 200 with a status: say what it means.
   const CARD_MESSAGES = {
-    hub_down: "No se alcanza el hub de Hoard Link: arráncalo y vuelve a intentarlo.",
-    hypatia_unavailable: "El hub no encuentra Hypatia (o es una versión sin tarjetas): ábrela y vuelve a intentarlo.",
-    hub_refused: "El hub no aceptó el token de esta aplicación.",
-    hypatia_error: "Hypatia respondió con un error.",
+    hub_down: L("El Hub está apagado", "The Hub is off"), hypatia_unavailable: L("El Hub no encuentra Hypatia", "The Hub cannot find Hypatia"),
+    hub_refused: L("El Hub no ha aceptado a esta app", "The Hub refused this app"), hypatia_error: L("Hypatia ha respondido con un error", "Hypatia answered with an error"),
   };
   const sendToHypatia = async (highlight) => {
-    const out = await run(() => (highlight ? api.highlights.toCards(highlight.id) : api.highlights.linkToCards(linkId)), null);
+    const out = await run(() => (highlight ? api.highlights.toCards(highlight.id) : api.highlights.linkToCards(linkId)));
     if (!out) return;
     if (out.ok) {
-      notify({ kind: "ok", text: out.sent ? `${out.sent} ${out.sent === 1 ? "tarjeta enviada" : "tarjetas enviadas"} a Hypatia (mazo ${out.deck}).` : "Todo estaba ya enviado a Hypatia." });
+      notify({ kind: "ok", text: out.sent ? L(`${out.sent} ${out.sent === 1 ? "tarjeta" : "tarjetas"} en Hypatia, mazo ${out.deck}`, `${out.sent} ${out.sent === 1 ? "card" : "cards"} in Hypatia, deck ${out.deck}`) : L("Ya estaba todo en Hypatia", "Everything was in Hypatia already") });
       const list = await api.highlights.list(linkId).catch(() => null);
       if (list) setHighlights(list);
-    } else {
-      notify({ kind: "error", text: `${CARD_MESSAGES[out.status] || "No se pudo enviar a Hypatia."}${out.error ? ` (${out.error})` : ""}` });
-    }
+    } else notify({ kind: "error", text: `${CARD_MESSAGES[out.status] || L("No se ha podido enviar a Hypatia", "Could not send to Hypatia")}${out.error ? ` (${out.error})` : ""}` });
   };
-
   const saveNoteFor = async (id, note) => {
+    setNoteFor(null);
     const updated = await run(() => api.highlights.update(id, { note }));
     if (updated) setHighlights((h) => h.map((x) => (x.id === id ? updated : x)));
   };
-
-  const addTag = async (e) => {
-    e.preventDefault();
-    const tag = tagInput.trim();
-    if (!tag) return;
-    const updated = await run(() => api.links.update(linkId, { tags_add: [tag] }));
-    if (updated) { setLink((l) => ({ ...l, tags: updated.tags })); setTagInput(""); refreshApp(); }
-  };
-  const removeTag = async (tag) => {
-    const updated = await run(() => api.links.update(linkId, { tags_remove: [tag] }));
-    if (updated) { setLink((l) => ({ ...l, tags: updated.tags })); refreshApp(); }
-  };
-
+  const changeTags = async (patch) => { const updated = await run(() => api.links.update(linkId, patch)); if (updated) { setLink((l) => ({ ...l, tags: updated.tags })); refreshApp(); } return updated; };
+  const saveTitle = async (value) => { if (value.trim() && value.trim() !== link.title) { const updated = await run(() => api.links.update(linkId, { title: value.trim() })); if (updated) { setLink((l) => ({ ...l, title: updated.title })); refreshApp(); } } };
   const saveNotes = async () => {
     const saved = notes;
     if (saved === noteState.current.baseline) return;
-    const updated = await run(() => api.links.update(linkId, { notes: saved }), "Notas guardadas.");
+    const updated = await run(() => api.links.update(linkId, { notes: saved }), L("Notas guardadas", "Notes saved"));
     if (updated) {
       noteState.current.baseline = updated.notes || "";
-      setLink(current => ({ ...current, ...updated }));
+      setLink((current) => ({ ...current, ...updated }));
       if (noteState.current.value === saved) setNotes(updated.notes || "");
     }
   };
-
-  const toggleFavorite = async () => {
-    const updated = await run(() => api.links.favorite(linkId, !link.favorite));
-    if (updated) { setLink((l) => ({ ...l, favorite: updated.favorite })); refreshApp(); }
-  };
+  const back = returnTo?.startsWith("#/") ? returnTo : "#/bandeja";
+  const toggleFavorite = async () => { const updated = await run(() => api.links.favorite(linkId, !link.favorite)); if (updated) { setLink((l) => ({ ...l, favorite: updated.favorite })); refreshApp(); } };
   const toggleArchive = async () => {
-    const updated = await run(() => api.links.archive(linkId, !link.archived));
-    if (updated) { setLink((l) => ({ ...l, archived: updated.archived })); refreshApp(); window.location.hash = "#/bandeja"; }
+    const was = link.archived;
+    const updated = await run(() => api.links.archive(linkId, !was));
+    if (!updated) return;
+    setLink((l) => ({ ...l, archived: updated.archived })); refreshApp();
+    notify({ kind: "ok", text: was ? L("De vuelta en la biblioteca", "Back in the library") : L("Archivado", "Archived"), undo: () => api.links.archive(linkId, was).then(refreshApp) });
+    window.location.hash = back;
   };
   const download = async () => {
-    const out = await run(() => api.media.start({ url: link.url_original || link.url, format: "auto", save_link: true }), null);
-    if (out) {
-      notify({ kind: "ok", text: out.existing ? "Esa descarga ya está en curso." : "Descarga en cola: sigue el progreso en Descargas." });
-      window.location.hash = "#/descargas";
-    }
+    const out = await run(() => api.media.start({ url: link.url_original || link.url, format: "auto", save_link: true }));
+    if (out) { notify({ kind: "ok", text: out.existing ? L("Ya se está descargando", "Already downloading") : L("Descarga en cola", "Download queued") }); window.location.hash = "#/descargas"; }
   };
-  const en = document.documentElement.lang.startsWith("en");
   const sendDocument = async () => {
     const out = await run(() => api.links.fileDocument(linkId));
     if (!out) return;
-    if (!out.ok) {
-      notify({ kind: "error", text: en ? "Could not file this reading as a document." : "No se ha podido guardar la lectura como documento." });
-      return;
-    }
+    if (!out.ok) { notify({ kind: "error", text: L("No se ha podido guardar la lectura como documento", "Could not file this reading as a document") }); return; }
     setDocumentResult(out);
   };
-
   const publish = async () => {
     const result = await run(() => api.links.publish(linkId));
     if (!result) return;
-    const count = result.published.length;
-    const text = result.ok
-      ? (en ? `Published to central memory: ${count}.` : `Publicados en la memoria central: ${count}.`)
-      : result.queued
-        ? (en ? `Published: ${count}. One item is queued for retry.` : `Publicados: ${count}. Hay un elemento pendiente de reintento.`)
-        : (en ? `Published: ${count}. Central memory could not save everything.` : `Publicados: ${count}. La memoria central no ha podido guardarlo todo.`);
-    notify({ kind: result.ok ? "ok" : "error", text });
+    const n = result.published.length;
+    notify({ kind: result.ok ? "ok" : "error", text: result.ok ? L(`${n} en la memoria central`, `${n} in the central memory`) : result.queued ? L(`${n} publicados, uno espera`, `${n} published, one is waiting`) : L(`${n} publicados; la memoria no ha podido con todo`, `${n} published; the memory could not keep everything`) });
+  };
+  const refetch = async () => { await run(() => api.links.refetch(linkId)); load(); };
+  const watchPage = async (watch) => {
+    if (watch) await run(() => api.watches.update(watch.id, { enabled: !watch.enabled }));
+    else await run(() => api.watches.add({ url: link.url_original || link.url, kind: "page", name: title, every_min: 720, auto_save: false }), L("Se mirará dos veces al día", "It will be checked twice a day"));
   };
 
-  const refetch = async () => {
-    await run(() => api.links.refetch(linkId), "Volviendo a descargar…");
-    load();
-  };
-
-  if (missingPlace || failure || !link) {
-    return <ReaderStatus failure={missingPlace ? { status: 404 } : failure}
-      retry={() => { setFailure(null); load(); }} />;
-  }
+  const marks = useMemo(() => (link?.content_text ? findMarks(link.content_text, [...highlights, ...proposed]) : []), [link?.content_text, highlights, proposed]);
+  if (missingPlace || failure || !link) return <ReaderStatus failure={missingPlace ? { status: 404 } : failure} back={back} retry={() => { setFailure(null); load(); }} />;
 
   const point = link.reading_point;
   const toggleReadingQueue = async () => {
-    const result = await run(() => api.changeReadingQueue(linkId, link.queued_reading ? "remove" : "add"));
+    const result = await run(() => api.changeReadingQueue(linkId, link.queued_reading ? "remove" : "add"), link.queued_reading ? L("Fuera de la cola", "Out of the queue") : L("En la cola de lectura", "In the reading queue"));
     if (result) setLink((reading) => ({ ...reading, queued_reading: result.items.some((item) => item.id === linkId) }));
   };
   const savePoint = async (paragraph) => {
-    const result = await run(() => api.links.setReadingPoint(linkId, paragraph), en ? "Reading place saved." : "Punto de lectura guardado.");
+    const result = await run(() => api.links.setReadingPoint(linkId, paragraph), L("Se abrirá por aquí", "It will open here"));
     if (!result) return;
     setLink((reading) => ({ ...reading, reading_point: result.point }));
     setMarkingPoint(false);
   };
-  const clearPoint = async () => {
-    const result = await run(() => api.links.clearReadingPoint(linkId));
-    if (result) setLink((reading) => ({ ...reading, reading_point: null }));
-  };
-
+  const clearPoint = async () => { if (await run(() => api.links.clearReadingPoint(linkId))) setLink((reading) => ({ ...reading, reading_point: null })); };
   const jumpToMatch = (match) => {
     setLevel(1);
     const params = new URLSearchParams(window.location.hash.split("?")[1] || "");
@@ -429,247 +389,135 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     if (match.lang) params.set("translation", match.lang);
     const next = `#/link/${linkId}?${params}`;
     if (window.location.hash === next) {
-      const translated = match.lang && document.getElementById(`translation-${match.paragraph_id}`);
-      const target = translated || document.getElementById(match.paragraph_id);
+      const target = (match.lang && document.getElementById(`translation-${match.paragraph_id}`)) || document.getElementById(match.paragraph_id);
       target?.focus({ preventScroll: true });
       target?.scrollIntoView({ block: "center" });
     } else window.location.hash = next;
   };
-
   const copyAddress = async () => {
     const locator = paragraphId && (translatedArrival ? `translation:${translation.lang}:${paragraphId}` : paragraphId);
     const uri = highlightId ? `hoard://links/highlight/${highlightId}`
       : locator ? `hoard://links/document/article-${linkId}#${locator}` : `hoard://links/link/${linkId}`;
-    await run(() => navigator.clipboard.writeText(uri), en ? "Address copied." : "Dirección copiada.");
+    await run(() => navigator.clipboard.writeText(uri), L("Dirección copiada", "Address copied"));
   };
+  const letter = (i) => { setFontIdx(i); localStorage.setItem("links.letter", String(i)); };
+  const sheet = () => { setNight(!night); localStorage.setItem("links.sheet", night ? "paper" : "night"); };
+  const changed = changes.page?.waiting && !changes.page.waiting.declined;
+  const media = link.kind === "video" || link.kind === "audio" || isMediaUrl(link.url);
+  const comparing = changes.version && changes.diff;
+
+  const narrow = window.innerWidth <= 760;
+  const compare = async (which) => { setLevel(1); if (which && narrow) setPanel(""); await changes.compare(which); };
+  const menu = [
+    ...(narrow ? [{ label: link.favorite ? L("Quitar de favoritos", "Remove from favourites") : L("Favorito", "Favourite"), icon: "estrella", onSelect: toggleFavorite },
+      { label: link.archived ? L("Desarchivar", "Unarchive") : L("Archivar", "Archive"), icon: "archivo", onSelect: toggleArchive }] : []),
+    { label: link.queued_reading ? L("Quitar de la cola", "Remove from the queue") : L("A la cola de lectura", "Add to the reading queue"), icon: "todo", onSelect: toggleReadingQueue },
+    { label: L("Añadir a una colección", "Add to a collection"), icon: "coleccion", onSelect: () => setCollectionsOpen(true) },
+    ...(link.content_text ? [{ label: L("Marcar por dónde voy", "Mark where I am"), icon: "marca", onSelect: () => { setLevel(1); setMarkingPoint(true); } }] : []),
+    ...(point ? [{ label: L("Quitar el punto de lectura", "Clear the reading place"), icon: "cerrar", onSelect: clearPoint }] : []),
+    null,
+    { label: L("Copia guardada y cambios", "Saved copy and changes"), icon: "historial", onSelect: () => setPanel("cambios") },
+    ...(link.content_text ? [{ label: L("Guardar como documento", "File as a document"), icon: "document", onSelect: sendDocument }] : []),
+    { label: L("Publicar en la memoria central", "Publish to the central memory"), icon: "enviar", onSelect: publish },
+    ...(media ? [{ label: L("Descargar", "Download"), icon: "bajar", onSelect: download }] : []),
+    null,
+    { label: L("Abrir el original", "Open the original"), icon: "link", onSelect: () => window.open(link.url_original || link.url, "_blank", "noreferrer") },
+    { label: L("Copiar dirección", "Copy address"), icon: "copiar", onSelect: copyAddress },
+  ];
+  const icon = (name, n, count) => <button type="button" className="h-btn h-btn-0 h-btn-i con-n" aria-pressed={panel === name} onClick={() => toggle(name)} title={L(...PANELS[name])} aria-label={L(...PANELS[name])}><Ic n={n} />{count > 0 && <small>{count}</small>}</button>;
 
   return (
-    <div className="mx-auto max-w-[900px] px-4 py-6 sm:px-8 sm:py-9" onMouseUp={onMouseUp}>
-      <a href={returnTo?.startsWith("#/") ? returnTo : "#/bandeja"} className="btn-link text-[13px]">{en ? "← Back" : "← Volver"}</a>
-      <header className="mt-3 mb-5">
-        <h1 ref={heading} tabIndex={-1} className="text-[24px] font-semibold leading-tight sm:text-[28px] [overflow-wrap:anywhere]">{title}</h1>
-        {arrival && <p className="sr-only" role="status">{en ? "Opened from the family: " : "Abierto desde la familia: "}{arrival}</p>}
-        <p className="help mt-1 text-[13px]">
-          <a href={link.url_original || link.url} target="_blank" rel="noreferrer" className="btn-link">{link.site}</a>
-          {link.byline && <> · {link.byline}</>} · {formatDate(link.saved_at)}
-          {link.word_count > 0 && <> · {readingTime(link.word_count)}</>} · <span className="chip">{kindLabel(link.kind)}</span>
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <button type="button" className="btn btn-sm" onClick={toggleFavorite} disabled={busy}>{link.favorite ? "★ Favorito" : "☆ Marcar favorito"}</button>
-          <button type="button" className="btn btn-sm" onClick={toggleArchive} disabled={busy}>{link.archived ? "Desarchivar" : "Archivar"}</button>
-          {(link.kind === "video" || link.kind === "audio" || isMediaUrl(link.url)) && <button type="button" className="btn btn-sm" onClick={download} disabled={busy}>⬇ Descargar</button>}
-          {link.fetch_status === "failed" && <button type="button" className="btn btn-sm" onClick={refetch} disabled={busy}>Reintentar descarga</button>}
-          <button type="button" className="btn btn-sm" onClick={copyAddress}>
-            {en ? "Copy address" : "Copiar dirección"}
-          </button>
-          <button type="button" className="btn btn-sm" onClick={publish} disabled={busy}>
-            {en ? "Publish to central memory" : "Publicar en la memoria central"}
-          </button>
-          {link.content_text && <button type="button" className="btn btn-sm" onClick={sendDocument} disabled={busy}>
-            {en ? "File as document" : "Guardar como documento"}
-          </button>}
-          {link.fetch_status !== "pending" && <button type="button" className="btn btn-sm" onClick={() => {
-            const panel = document.getElementById("reader-related");
-            panel?.focus({ preventScroll: true });
-            panel?.scrollIntoView({ block: "start" });
-          }}>
-            {en ? "Related" : "Relacionado"}{relatedCount > 0 && ` (${relatedCount})`}
-          </button>}
-          {(link.content_text || highlights.length > 0) && <button type="button" className="btn btn-sm"
-            aria-expanded={passagesOpen} aria-controls="reading-passages" onClick={() => setPassagesOpen(!passagesOpen)}>
-            {en ? "Passages" : "Pasajes"}{passages?.length ? ` (${passages.length})` : ""}
-          </button>}
-          <button type="button" className="btn btn-sm" aria-pressed={link.queued_reading} disabled={busy} onClick={toggleReadingQueue}>
-            {link.queued_reading ? (en ? "Remove from reading queue" : "Quitar de la cola") : (en ? "Add to reading queue" : "Añadir a la cola")}
-          </button>
-          {point?.source && <button type="button" className="btn btn-sm" onClick={() => openPassage(point)}>
-            {en ? "Continue reading" : "Continuar leyendo"}
-          </button>}
-          {link.content_text && <button type="button" className="btn btn-sm" aria-expanded={markingPoint} onClick={() => {
-            if (!markingPoint) setLevel(1);
-            setMarkingPoint(!markingPoint);
-          }}>{en ? "Reading place" : "Punto de lectura"}</button>}
-          <button type="button" className="btn btn-sm" aria-expanded={referencesOpen} onClick={() => setReferencesOpen(!referencesOpen)}>
-            {en ? "Linked items" : "Fichas vinculadas"}
-          </button>
-          {link.content_text && <button type="button" className="btn btn-sm" aria-expanded={findOpen} onClick={() => setFindOpen(!findOpen)}>
-            {en ? "Find in text" : "Buscar en el texto"}
-          </button>}
-          <button type="button" className="btn btn-sm" aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(!collectionsOpen)}>
-            {en ? "Add to collection" : "Añadir a colección"}
-          </button>
-          <div className="ml-auto flex items-center gap-1">
-            <span className="help text-[11px]">Tamaño de letra</span>
-            {FONT_SIZES.map((size, i) => (
-              <button key={size} type="button" className={`btn btn-sm btn-icon ${fontIdx === i ? "btn-active" : ""}`} onClick={() => setFontIdx(i)} aria-label={`Letra ${size}px`}>A{i > 0 ? "+".repeat(i) : ""}</button>
-            ))}
-          </div>
-        </div>
-        {documentResult && <FamilyLinks className="help mt-2" role="status" key={documentResult.uri}>
-          {documentResult.created
-            ? (en ? "Document saved. " : "Documento guardado. ")
-            : (en ? "This document was already filed. " : "Este documento ya estaba guardado. ")}
-          {documentResult.uri}
-        </FamilyLinks>}
+    <div className="pagina lector" ref={root} {...asThing("link", linkId, title, typeOf(link.kind))}>
+      <header className="h-herr">
+        <a href={back} className="h-btn h-btn-0 h-btn-i" title={L("Volver", "Back")} aria-label={L("Volver", "Back")}><Ic n="atras" /></a>
+        <a href={link.url_original || link.url} target="_blank" rel="noreferrer" className="t2 corta sitio-l">{link.site}</a>
+        <span className="t3 f1 no-m corta">{[link.byline, readingTime(link.word_count)].filter(Boolean).join(", ")}</span>
+        <span className="crece" />
+        {link.fetch_status !== "pending" && <ListenPanel key={`listen:${linkId}:${link.fetched_at || ""}`} linkId={linkId} notify={notify} />}
+        <button type="button" className={`h-btn h-btn-0 h-btn-i no-m fav ${link.favorite ? "aqui" : ""}`} aria-pressed={link.favorite} disabled={busy} onClick={toggleFavorite} title={L("Favorito", "Favourite")} aria-label={L("Favorito", "Favourite")}><Ic n="estrella" lleno={link.favorite} /></button>
+        <button type="button" className="h-btn h-btn-0 h-btn-i no-m" disabled={busy} onClick={toggleArchive} title={link.archived ? L("Desarchivar", "Unarchive") : L("Archivar", "Archive")} aria-label={link.archived ? L("Desarchivar", "Unarchive") : L("Archivar", "Archive")}><Ic n={link.archived ? "volver" : "archivo"} /></button>
+        <i className="raya no-m" />
+        <span className="fila junta paneles">
+          {link.content_text && icon("buscar", "buscar")}
+          {link.content_text && icon("preguntar", "pregunta")}
+          {(link.content_text || highlights.length > 0) && icon("pasajes", "quote", passages?.length)}
+          {link.fetch_status !== "pending" && icon("relacionado", "relacion", relatedCount + (link.family_origins?.length || 0))}
+        </span>
+        <Menu className="h-btn h-btn-0 h-btn-i" label={L("Letra", "Letter")} items={[
+          ...FONT_SIZES.map((size, i) => ({ label: `${[L("Pequeña", "Small"), L("Normal", "Normal"), L("Grande", "Large"), L("Muy grande", "Very large")][i]}`, key: i === fontIdx ? "✓" : String(size), onSelect: () => letter(i) })),
+          null, { label: night ? L("Hoja de papel", "Paper sheet") : L("Hoja de noche", "Night sheet"), icon: "tema", onSelect: sheet }]}><Ic n="letra" /></Menu>
+        <Menu items={menu} />
       </header>
-
-      {(markingPoint || point?.status === "changed") && <div className="panel mb-5 flex flex-wrap items-center gap-2">
-        {markingPoint && <p className="help">{en ? "Choose where to continue in the text." : "Elige en el texto dónde quieres continuar."}</p>}
-        {point?.status === "changed" && <p className="help">{en ? "The article changed and the previous paragraph could not be found." : "El artículo ha cambiado y el párrafo marcado ya no se encuentra."}</p>}
-        {point && <button type="button" className="btn btn-sm" disabled={busy} onClick={clearPoint}>
-          {en ? "Clear reading place" : "Quitar punto de lectura"}
-        </button>}
-      </div>}
-
-      {passagesOpen && <section id="reading-passages" className="panel mb-5" aria-labelledby="reading-passages-title">
-        <h2 id="reading-passages-title" className="mb-2 text-base font-semibold">{en ? "Selected passages" : "Pasajes seleccionados"}</h2>
-        <ReadingPassages en={en} items={passages} failed={passagesFailed} busy={passageBusy} onRetry={getPassages}
-          onOpen={openPassage} onRemove={(id) => changePassages(() => api.links.removePassage(linkId, id))} />
-        <ReadingDeliveries linkId={linkId} passages={passages || []} en={en} />
-      </section>}
-
-      {collectionsOpen && <CollectionPicker linkId={linkId} en={en} notify={notify} />}
-      {findOpen && <FindInReading linkId={linkId} en={en} notify={notify} onOpen={jumpToMatch} />}
-      {referencesOpen && <LinkedReadingReferences linkId={linkId} en={en} notify={notify} />}
-      {link.family_origins?.length > 0 && <FamilyReadingOrigins items={link.family_origins} en={en} notify={notify} />}
-
-      {link.fetch_status !== "pending" && <ListenPanel key={`listen:${linkId}:${link.fetched_at || ""}`} linkId={linkId} notify={notify} />}
-
-      {link.fetch_status === "pending" && <p className="help mb-4">Descargando y extrayendo el texto…</p>}
-      {link.fetch_status === "failed" && (
-        <p className="chip chip-danger mb-4 inline-block">No se pudo descargar: {link.fetch_error || "error desconocido"}</p>
-      )}
-
-      {link.content_text ? (
-        <>
-          <ArticleQuestions key={`${linkId}:${link.article_source.version}`} link={link} onReload={load} onCitation={focusParagraph} />
-          <div className="fold-bar" role="group" aria-label="Plegar">
-            <span className="text-[13px] font-semibold">Plegar</span>
-            <input type="range" min={1} max={5} step={1} value={level} onChange={(e) => setLevel(Number(e.target.value))}
-              className="fold-range" aria-label="Nivel de detalle" aria-valuetext={FOLD_LEVELS[level - 1].label} />
-            <span className="flex flex-wrap gap-1">
-              {FOLD_LEVELS.map((l) => <button key={l.level} type="button" title={`${l.hint} (tecla ${l.level})`} aria-pressed={level === l.level}
-                className={`btn btn-sm ${level === l.level ? "btn-active" : ""}`} onClick={() => setLevel(l.level)}>{l.level} {l.label}</button>)}
-            </span>
-            {level >= 3 && <select className="field field-sm w-auto" value={foldLang} onChange={(e) => setFoldLang(e.target.value)} aria-label="Idioma del plegado">
-              {LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-            </select>}
-            <span className="help text-[11px]">Teclas 1-5, + y −</span>
-          </div>
-          {level === 1 && <div className="fold-bar" role="group" aria-label="Traducción">
-            <span className="text-[13px] font-semibold">Traducción</span>
-            <select className="field field-sm w-auto" value={targetLang} onChange={(e) => setTargetLang(e.target.value)} aria-label="Idioma de la traducción">
-              {LANGUAGES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-            </select>
-            {translation.lang ? <button type="button" className="btn btn-sm" onClick={translation.stop}>Quitar traducción</button>
-              : <button type="button" className="btn btn-sm" onClick={() => translation.start(targetLang)}>Traducir párrafo a párrafo</button>}
-            {translation.lang && translation.lang !== targetLang && <button type="button" className="btn btn-sm" onClick={() => translation.start(targetLang)}>Cambiar idioma</button>}
-            {translation.progress && <span className="help text-[12px]" aria-live="polite">
-              {translation.items.size}/{translation.progress.total} párrafos{translation.progress.running ? " · traduciendo…" : ""}{translation.progress.error ? " · incompleta" : ""}
-            </span>}
-          </div>}
-          {level === 1 ? <FamilyLinks key={`links:${linkId}:${link.article_source.version || ""}:${link.fetched_at || ""}`} className="reader-links"><div ref={textRef} className="reader-text" style={{ fontSize: FONT_SIZES[fontIdx] }}>
-            {link.article_source.paragraphs.map((p, i, paragraphs) => <React.Fragment key={p.id}>
-              {link.content_text.slice(i ? paragraphs[i - 1].end : 0, p.start)}
-              <span id={p.id} tabIndex={-1} className={activeParagraph === p.id ? "reader-paragraph reader-paragraph-active" : "reader-paragraph"}>{p.text}</span>
-              {passagesOpen && <button type="button" className="btn btn-sm ml-2 select-none" disabled={passageBusy}
-                onClick={() => collectPassage({ paragraph_id: p.id })}>
-                {en ? "Add paragraph" : "Añadir párrafo"}
-              </button>}
-              {markingPoint && <button type="button" className="btn btn-sm ml-2 select-none" disabled={busy}
-                onClick={() => savePoint(p.id)}>{en ? "Mark here" : "Marcar aquí"}</button>}
-              {translation.lang && translation.items.has(p.id) && <span id={`translation-${p.id}`} tabIndex={-1} className="reader-translation" lang={translation.lang} data-translation="1">{translation.items.get(p.id)}</span>}
-            </React.Fragment>)}
-            {link.content_text.slice(link.article_source.paragraphs.at(-1)?.end || 0)}
-          </div></FamilyLinks> : <FoldView link={link} level={level} lang={foldLang} notify={notify} onOpen={openParagraph} onAddNote={addNote} reloadKey={foldReload} />}
-        </>
-      ) : link.fetch_status === "ok" ? (
-        <p className="help">No se pudo extraer texto legible de esta página. Ábrela en el sitio original.</p>
-      ) : null}
-
-      <VideoInsight linkId={linkId} kind={link.kind} notify={notify} segment={segment} />
-      <VideoDigest linkId={linkId} kind={link.kind} notify={notify} />
-
-      <HighlightPopover rect={selection?.rect} onSave={saveHighlight} onClose={() => setSelection(null)} en={en}
-        onReadingPoint={selection?.paragraphId ? () => {
-          savePoint(selection.paragraphId);
-          setSelection(null);
-          window.getSelection()?.removeAllRanges();
-        } : null}
-        onPassage={selection?.paragraphId ? () => {
-          collectPassage({ paragraph_id: selection.paragraphId, excerpt: selection.text });
-          setSelection(null);
-          window.getSelection()?.removeAllRanges();
-        } : null} />
-
-      <section className="mt-10 border-t pt-6" style={{ borderColor: "var(--line)" }}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[16px] font-semibold">Subrayados</h2>
-          {highlights.some((h) => !h.card_sent_at) && (
-            <button type="button" className="btn btn-sm" onClick={() => sendToHypatia(null)} disabled={busy}>Enviar todos a Hypatia</button>
-          )}
-        </div>
-        {highlights.length === 0 ? (
-          <p className="help mt-2">Selecciona texto arriba y pulsa «Subrayar» para guardarlo.</p>
-        ) : (
-          <FamilyLinks as="ul" key={`hl:${highlights.map((h) => `${h.id}\u0001${h.text}`).join("\u0002")}`} className="mt-3 space-y-3">
-            {highlights.map((h) => (
-              <li key={h.id} id={`highlight-${h.id}`} tabIndex={-1} className={activeHighlight === h.id ? "panel-white reader-highlight-active" : "panel-white"}
-                aria-current={activeHighlight === h.id ? "true" : undefined}>
-                <p className="text-[14px]"><mark>{h.text}</mark></p>
-                <input
-                  className="field field-sm mt-2"
-                  placeholder="Añadir nota…"
-                  defaultValue={h.note}
-                  onBlur={(e) => { if (e.target.value !== h.note) saveNoteFor(h.id, e.target.value); }}
-                />
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                  <span className="help text-[11px]">{formatDate(h.created_at)}{h.card_sent_at && <> · <span className="chip" title={`Enviada a Hypatia (mazo ${h.card_deck || "Lecturas"})`}>En Hypatia ✓</span></>}</span>
-                  <span className="flex flex-wrap items-center gap-3">
-                    <button type="button" className="btn-link text-[12px]" onClick={() => sendToHypatia(h)} disabled={busy}>{h.card_sent_at ? "Enviar de nuevo" : "Enviar a Hypatia"}</button>
-                    {passagesOpen && <button type="button" className="btn-link text-[12px]" disabled={passageBusy}
-                      onClick={() => collectPassage({ highlight_id: h.id })}>{en ? "Add passage" : "Añadir pasaje"}</button>}
-                    <button type="button" className="btn-link text-[12px]" onClick={() => setPendingDelete(h)}>Borrar</button>
-                  </span>
+      {changed && !changes.version && panel !== "cambios" && <div className="h-aviso" role="status"><span className="h-crece">{L(`La página dice otra cosa desde el ${day(changes.page.waiting.at)}`, `The page says something else since ${day(changes.page.waiting.at)}`)}</span>
+        <button type="button" className="h-btn h-btn-s" onClick={() => { setPanel("cambios"); compare("now"); }}>{L("Ver qué ha cambiado", "See what changed")}</button></div>}
+      {comparing && narrow && !panel && <div className="h-aviso"><span className="h-crece">{L("Lo tachado ya no está, lo verde es nuevo", "Struck out is gone, green is new")}</span><button type="button" className="h-btn h-btn-s" onClick={() => setPanel("cambios")}>{L("Decidir", "Decide")}</button><button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => compare(null)}>{L("Volver", "Back")}</button></div>}
+      {point?.source && !markingPoint && !paragraphId && !highlightId && <div className="h-aviso suave"><span className="h-crece">{L("Lo dejaste a medias", "You left it halfway")}</span><button type="button" className="h-btn h-btn-s" onClick={() => openPassage(point)}>{L("Seguir por donde iba", "Go on from there")}</button></div>}
+      {(markingPoint || point?.status === "changed") && <div className="h-aviso"><span className="h-crece">{markingPoint ? L("Pulsa el párrafo por el que vas", "Press the paragraph you are at") : L("El artículo ha cambiado y tu párrafo ya no está", "The article changed and your paragraph is gone")}</span>
+        {markingPoint ? <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={() => setMarkingPoint(false)}>{L("Cancelar", "Cancel")}</button> : <button type="button" className="h-btn h-btn-0 h-btn-s" onClick={clearPoint}>{L("Quitarlo", "Clear it")}</button>}</div>}
+      <div className="lector-dos">
+        <div className="h-rueda" onMouseUp={onMouseUp}>
+          <hoard-proposal uri={`hoard://links/link/${linkId}`} />
+          <div className="pliego" ref={bodyRef}>
+            <article className={`papel ${night ? "noche" : "h-hoja"}`} data-theme={night ? undefined : "light"}>
+              <header>
+                <h1 ref={heading} tabIndex={-1} data-proposal-path="title" contentEditable="plaintext-only" suppressContentEditableWarning spellCheck={false} role="textbox" aria-label={L("Título", "Title")} key={link.title}
+                  onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } if (e.key === "Escape") { e.currentTarget.textContent = title; e.currentTarget.blur(); } }} onBlur={(e) => saveTitle(e.currentTarget.textContent)}>{title}</h1>
+                {arrival && <p className="sr-only" role="status">{L("Abierto desde la familia: ", "Opened from the family: ")}{arrival}</p>}
+                <p className="pie">{[link.byline, link.site, link.kind !== "article" && kindLabel(link.kind), `${L("guardado", "saved")} ${formatDate(link.saved_at)}`].filter(Boolean).join(", ")}</p>
+                {documentResult && <FamilyLinks className="pie" role="status" key={documentResult.uri}>{documentResult.created ? L("Documento guardado: ", "Document saved: ") : L("Ya estaba guardado: ", "Already filed: ")}{documentResult.uri}</FamilyLinks>}
+              </header>
+              {link.fetch_status === "pending" && <p className="h-carga">{L("Leyendo la página", "Reading the page")}</p>}
+              {link.fetch_status === "failed" && <div className="roto"><p>{link.fetch_error || L("No se ha podido leer la página", "Could not read the page")}</p><button type="button" className="h-btn" onClick={refetch} disabled={busy}>{L("Probar otra vez", "Try again")}</button></div>}
+              {link.fetch_status === "ok" && !link.content_text && <p className="pie">{L("Esta página no tiene texto que se pueda leer aquí.", "This page has no text that can be read here.")} <a className="enl" href={link.url_original || link.url} target="_blank" rel="noreferrer">{L("Abrir el original", "Open the original")}</a></p>}
+              {link.content_text && !comparing && <div className="modo">
+                <div className="h-seg" role="group" aria-label={L("Cuánto texto", "How much text")}>
+                  {FOLD_LEVELS.map((l) => <button key={l.level} type="button" title={`${L(...l.hint)} (${l.level})`} aria-pressed={level === l.level} onClick={() => setLevel(l.level)}>{L(...l.label)}</button>)}
                 </div>
-              </li>
-            ))}
-          </FamilyLinks>
-        )}
-      </section>
-
-      <section className="mt-8 border-t pt-6" style={{ borderColor: "var(--line)" }}>
-        <h2 className="text-[16px] font-semibold">Etiquetas</h2>
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          {link.tags.map((t) => (
-            <span key={t} className="chip chip-accent">{t} <button type="button" className="ml-1" aria-label={`Quitar etiqueta ${t}`} onClick={() => removeTag(t)}>✕</button></span>
-          ))}
-          <form onSubmit={addTag} className="inline-flex gap-1">
-            <input className="field field-sm w-[140px]" placeholder="nueva etiqueta" value={tagInput} onChange={(e) => setTagInput(e.target.value)} />
-            <button type="submit" className="btn btn-sm">Añadir</button>
-          </form>
+                {level >= 3 && <select className="h-sel idioma" value={foldLang} onChange={(e) => setFoldLang(e.target.value)} aria-label={L("Idioma del resumen", "Language of the summary")}>{LANGUAGES.map(([code, es, en]) => <option key={code} value={code}>{L(es, en)}</option>)}</select>}
+                {level === 1 && <span className="fila traducir">
+                  {translation.progress && <span className="t3 f1 num" aria-live="polite">{translation.items.size}/{translation.progress.total}{translation.progress.error ? L(", incompleta", ", incomplete") : ""}</span>}
+                  <select className="h-sel idioma" value={translation.lang || ""} aria-label={L("Traducir al", "Translate into")} onChange={(e) => { if (!e.target.value) translation.stop(); else { setTargetLang(e.target.value); translation.start(e.target.value); } }}>
+                    <option value="">{translation.lang ? L("Quitar la traducción", "Remove the translation") : L("Traducir", "Translate")}</option>
+                    {LANGUAGES.map(([code, es, en]) => <option key={code} value={code}>{L(es, en)}</option>)}
+                  </select></span>}
+              </div>}
+              {comparing ? <Comparado diff={changes.diff} /> : link.content_text && (level === 1
+                ? <FamilyLinks key={`links:${linkId}:${link.article_source.version}:${link.fetched_at || ""}:${marks.map((m) => m.id).join()}`} className="reader-links"><div ref={textRef} className={`reader-text texto ${markingPoint ? "marcando" : ""}`} style={{ fontSize: FONT_SIZES[fontIdx], lineHeight: `${Math.round(FONT_SIZES[fontIdx] * 1.66)}px` }}>
+                  {link.article_source.paragraphs.map((p) => <React.Fragment key={p.id}>
+                    <p id={p.id} tabIndex={-1} className={`reader-paragraph ${activeParagraph === p.id ? "reader-paragraph-active" : ""} ${point?.source?.locator === p.id ? "punto" : ""}`} onClick={markingPoint ? () => savePoint(p.id) : undefined}>
+                      {slices(p, marks).map((s, i) => (s.mark ? <mark key={i} data-h={s.mark.id} className={`${activeHighlight === s.mark.id ? "ahora" : ""} ${s.mark.proposed ? "propuesto" : ""}`} onClick={() => { setActiveHighlight(s.mark.id); document.getElementById(`highlight-${s.mark.id}`)?.scrollIntoView({ block: "nearest" }); }}>{s.text}</mark> : s.text))}
+                      {panel === "pasajes" && <button type="button" className="h-btn h-btn-s h-btn-i mas-p" disabled={passageBusy} title={L("Añadir el párrafo a los pasajes", "Add the paragraph to the passages")} aria-label={L("Añadir el párrafo a los pasajes", "Add the paragraph to the passages")} onClick={() => collectPassage({ paragraph_id: p.id })}><Ic n="mas" /></button>}
+                    </p>
+                    {translation.lang && translation.items.has(p.id) && <p id={`translation-${p.id}`} tabIndex={-1} className="reader-translation" lang={translation.lang} data-translation="1">{translation.items.get(p.id)}</p>}
+                  </React.Fragment>)}
+                </div></FamilyLinks>
+                : <FoldView link={link} level={level} lang={foldLang} notify={notify} onOpen={openParagraph} onAddNote={addNote} reloadKey={foldReload} />)}
+              <VideoInsight linkId={linkId} kind={link.kind} notify={notify} segment={segment} />
+              <VideoDigest linkId={linkId} kind={link.kind} notify={notify} />
+            </article>
+            <Margen body={bodyRef} aligned={level === 1 && !comparing} layoutKey={`${fontIdx}:${panel}:${marks.length}:${translation.items.size}:${level}`} link={link} highlights={highlights} active={activeHighlight} onActive={setActiveHighlight} noteFor={noteFor} busy={busy}
+              notes={notes} onNotes={setNotes} onSaveNotes={saveNotes} onTags={changeTags} onNote={saveNoteFor} onDelete={setPendingDelete} onCards={sendToHypatia} onPassage={panel === "pasajes" ? (h) => collectPassage({ highlight_id: h.id }) : null}
+              extra={hasFamilyUri(notes) && <FamilyLinks key={`notes:${notes}`} className="t2 f1 con-uris" data-testid="notes-links" aria-label={L("Notas con enlaces", "Notes with links")}><p>{notes}</p></FamilyLinks>} />
+          </div>
         </div>
-      </section>
-
-      <section className="mt-8 border-t pt-6 pb-10" style={{ borderColor: "var(--line)" }}>
-        <h2 className="text-[16px] font-semibold">Notas</h2>
-        <textarea className="field mt-2" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={saveNotes} placeholder="Tus notas sobre este artículo…" />
-        {hasFamilyUri(notes) && (
-          <FamilyLinks key={`notes:${notes}`} className="panel-white mt-2 text-[14px]" data-testid="notes-links" aria-label="Notas con enlaces">
-            <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>{notes}</p>
-          </FamilyLinks>
-        )}
-      </section>
-
-      {link.fetch_status !== "pending" && <FamilyRelated key={linkId} linkId={linkId} title={title} onCount={setRelatedCount} notify={notify} />}
-
-      <ConfirmDialog
-        open={!!pendingDelete}
-        title="Borrar subrayado"
-        text="Se borrará este subrayado y su nota."
-        onConfirm={() => removeHighlight(pendingDelete.id)}
-        onCancel={() => setPendingDelete(null)}
-      />
+        <aside className="lector-panel h-panel" hidden={!panel} aria-label={panel ? L(...PANELS[panel]) : undefined}>
+          <header className="h-herr"><h2 className="corta">{panel && L(...PANELS[panel])}</h2><span className="crece" /><button type="button" className="h-btn h-btn-0 h-btn-i" onClick={() => { if (panel === "cambios") changes.compare(null); setPanel(""); }} aria-label={L("Cerrar", "Close")}><Ic n="cerrar" /></button></header>
+          <div className="h-rueda">
+            {panel === "buscar" && <FindInReading linkId={linkId} notify={notify} onOpen={jumpToMatch} />}
+            {link.content_text && <div hidden={panel !== "preguntar"}><ArticleQuestions key={`${linkId}:${link.article_source.version}`} link={link} onReload={load} onCitation={(id, version) => { setLevel(1); focusParagraph(id, version); }} /></div>}
+            {panel === "pasajes" && <><ReadingPassages items={passages} failed={passagesFailed} busy={passageBusy} onRetry={getPassages} onOpen={openPassage} onRemove={(id) => changePassages(() => api.links.removePassage(linkId, id))} />
+              <ReadingDeliveries linkId={linkId} passages={passages || []} /></>}
+            {panel === "relacionado" && <>{link.family_origins?.length > 0 && <FamilyReadingOrigins items={link.family_origins} notify={notify} />}<LinkedReadingReferences linkId={linkId} notify={notify} /></>}
+            {link.fetch_status !== "pending" && <div hidden={panel !== "relacionado"}><FamilyRelated key={linkId} linkId={linkId} title={title} onCount={setRelatedCount} notify={notify} /></div>}
+            {panel === "cambios" && <Cambios linkId={linkId} changes={{ ...changes, compare }} onWatch={watchPage} onText={async () => { await load(); refreshApp(); }} notify={notify} />}
+          </div>
+        </aside>
+      </div>
+      <Seleccion rect={selection?.rect} onSave={() => saveHighlight(false)} onNote={() => saveHighlight(true)} onClose={() => setSelection(null)}
+        onReadingPoint={selection?.paragraphId ? () => { savePoint(selection.paragraphId); dropSelection(); } : null}
+        onPassage={selection?.paragraphId ? () => { collectPassage({ paragraph_id: selection.paragraphId, excerpt: selection.text }); dropSelection(); } : null} />
+      {collectionsOpen && <Dialogo title={L("Añadir a una colección", "Add to a collection")} onClose={() => setCollectionsOpen(false)}><CollectionPicker linkId={linkId} notify={notify} onClose={() => setCollectionsOpen(false)} /></Dialogo>}
+      <ConfirmDialog open={!!pendingDelete} title={L("¿Borrar el subrayado?", "Delete the highlight?")} text={L("Se borra con su nota.", "Its note goes with it.")} confirmLabel={L("Borrar", "Delete")} onConfirm={() => removeHighlight(pendingDelete.id)} onCancel={() => setPendingDelete(null)} />
     </div>
   );
 }

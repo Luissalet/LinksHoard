@@ -1,114 +1,64 @@
 import React, { useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
-import { Empty, Page, useAction } from "../components/ui.jsx";
+import { L } from "../lang.js";
+import { formatDate } from "../format.js";
+import { asThing } from "../gestures.js";
+import { Page, useAction } from "../components/ui.jsx";
 
+/** Every highlight, under the page it comes from. */
 export default function Highlights() {
-  const en = document.documentElement.lang.startsWith("en");
   const { notify } = useApp();
   const [run, copying] = useAction(notify);
   const [location] = useState(() => new URLSearchParams(window.location.hash.split("?")[1] || ""));
   const [q, setQ] = useState(location.get("q") || "");
   const [cursor, setCursor] = useState(() => Math.max(0, Math.floor(Number(location.get("cursor"))) || 0));
-  const [editing, setEditing] = useState(null);
-  const [note, setNote] = useState("");
-  const [save, saving] = useAction(notify);
+  const [save] = useAction(notify);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
   const [failed, setFailed] = useState(false);
-
   useEffect(() => {
     let current = true;
     const timer = setTimeout(() => {
-      api.highlights.search({ q, cursor }).then(
-        (data) => { if (current) setResult(data); },
-        () => { if (current) setFailed(true); },
-      );
+      api.highlights.search({ q, cursor }).then((data) => { if (current) { setResult(data); setFailed(false); } }, () => { if (current) setFailed(true); });
     }, q ? 180 : 0);
     return () => { current = false; clearTimeout(timer); };
   }, [q, cursor, attempt]);
-
-  const loading = () => { setResult(null); setFailed(false); };
-  const page = (offset) => { setEditing(null); loading(); setCursor(offset); };
   const copy = () => run(async () => {
     const { items } = await api.highlights.search({ q, cursor, format: "markdown" });
     await navigator.clipboard.writeText(items.map((item) => item.markdown).join("\n\n"));
-  }, en ? "Highlights copied." : "Subrayados copiados.");
-  const sourcePath = (id) => {
-    const filters = new URLSearchParams({ q, cursor });
-    const params = new URLSearchParams({ family: "1", from: `#/subrayados?${filters}` });
-    return `#/highlight/${encodeURIComponent(id)}?${params}`;
+  }, L("Subrayados copiados", "Highlights copied"));
+  const path = (id) => `#/highlight/${encodeURIComponent(id)}?${new URLSearchParams({ family: "1", from: `#/subrayados?${new URLSearchParams({ q, cursor })}` })}`;
+  const saveNote = async (item, note) => {
+    const updated = await save(() => api.highlights.update(item.id, { note }));
+    if (updated) setResult((now) => now && ({ ...now, items: now.items.map((row) => (row.id === item.id ? { ...row, note: updated.note } : row)) }));
   };
-  const saveNote = async (event, item) => {
-    event.preventDefault();
-    const updated = await save(() => api.highlights.update(item.id, { note }), en ? "Note saved." : "Nota guardada.");
-    if (!updated) return;
-    setResult((current) => current && ({ ...current, items: current.items.map((row) => row.id === item.id ? { ...row, note: updated.note } : row) }));
-    setEditing(null);
-  };
-  const label = en ? "Search highlights" : "Buscar subrayados";
+  const pages = [];
+  for (const item of result?.items || []) { if (pages.at(-1)?.id === item.link_id) pages.at(-1).items.push(item); else pages.push({ id: item.link_id, title: item.title, items: [item] }); }
+
   return (
-    <Page title={en ? "Highlights" : "Subrayados"} actions={result?.items.length ? (
-      <button className="btn" type="button" disabled={copying} onClick={copy}>
-        {en ? "Copy page as Markdown" : "Copiar página en Markdown"}
-      </button>
-    ) : null}>
-      <label className="mb-4 block max-w-xl">
-        <span className="label">{label}</span>
-        <input className="field" type="search" value={q}
-          placeholder={en ? "Quote, note or article title" : "Cita, nota o título del artículo"}
-          onChange={(event) => { setEditing(null); loading(); setCursor(0); setQ(event.target.value); }} />
-      </label>
-      {failed ? (
-        <div role="alert" className="help flex flex-wrap items-center gap-2">
-          {en ? "Could not load highlights." : "No se han podido cargar los subrayados."}
-          <button type="button" className="btn" onClick={() => { loading(); setAttempt(attempt + 1); }}>
-            {en ? "Retry" : "Reintentar"}
-          </button>
-        </div>
-      ) : !result ? <p className="help" role="status">{en ? "Loading…" : "Cargando…"}</p> : !result.total ? (
-        <Empty text={q
-          ? (en ? "No highlights match this search." : "No hay subrayados que coincidan con la búsqueda.")
-          : (en ? "Select text in a saved article to add your first highlight." : "Selecciona texto en un artículo guardado para añadir tu primer subrayado.")} />
-      ) : (
-        <>
-          <p className="help mb-2" role="status">{cursor + 1}–{cursor + result.items.length} / {result.total}</p>
-          <ul className="divide-y divide-[var(--line)]">
-            {result.items.map((item) => (
-              <li key={item.id} className="max-w-[70ch] py-3 [overflow-wrap:anywhere]">
-                <a className="btn-link font-semibold" href={sourcePath(item.id)}>{item.title}</a>
-                <blockquote className="mt-1 whitespace-pre-wrap">{item.text}</blockquote>
-                {editing === item.id ? (
-                  <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={(event) => saveNote(event, item)}>
-                    <label className="block min-w-0 flex-1">
-                      <span className="label">{en ? "Note for this highlight" : "Nota de este subrayado"}</span>
-                      <input className="field" value={note} onChange={(event) => setNote(event.target.value)} />
-                    </label>
-                    <button className="btn btn-sm" type="submit" disabled={saving}>{en ? "Save note" : "Guardar nota"}</button>
-                  </form>
-                ) : (
-                  <>
-                    {item.note && <p className="help mt-1 whitespace-pre-wrap">{item.note}</p>}
-                    <button type="button" className="btn-link mt-1" onClick={() => { setEditing(item.id); setNote(item.note); }}>
-                      {en ? "Edit note" : "Editar nota"}
-                    </button>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
-          {(cursor > 0 || result.next_cursor !== null) && (
-            <nav className="mt-3 flex flex-wrap gap-2" aria-label={en ? "Highlight pages" : "Páginas de subrayados"}>
-              {cursor > 0 && <button className="btn" type="button" onClick={() => page(Math.max(0, cursor - 30))}>
-                {en ? "Previous" : "Anterior"}
-              </button>}
-              {result.next_cursor !== null && <button className="btn" type="button" onClick={() => page(result.next_cursor)}>
-                {en ? "Next" : "Siguiente"}
-              </button>}
-            </nav>
-          )}
-        </>
-      )}
+    <Page title={L("Subrayados", "Highlights")} actions={<>
+      <input className="h-campo" style={{ width: 240 }} type="search" value={q} placeholder={L("Cita, nota o título", "Quote, note or title")} aria-label={L("Buscar subrayados", "Search highlights")} onChange={(event) => { setCursor(0); setQ(event.target.value); }} />
+      <button className="h-btn no-m" type="button" disabled={copying || !result?.items.length} onClick={copy}>{L("Copiar en Markdown", "Copy as Markdown")}</button></>}>
+      {failed ? <div className="h-vacio" role="alert"><b>{L("No se han podido cargar", "Could not load them")}</b><button type="button" className="h-btn" onClick={() => { setFailed(false); setAttempt(attempt + 1); }}>{L("Reintentar", "Retry")}</button></div>
+        : !result ? null : !result.total ? <div className="h-vacio"><b>{q ? L("Nada con esas palabras", "Nothing with those words") : L("Sin subrayados", "No highlights")}</b>{!q && <span>{L("Selecciona texto en una página guardada", "Select text in a saved page")}</span>}</div>
+        : <>
+          {pages.map((page) => <section key={page.items[0].id} className="sec citas">
+            <header><h2><a href={`#/link/${page.id}?from=%23%2Fsubrayados`}>{page.title}</a></h2></header>
+            <ul>{page.items.map((item) => (
+              <li key={item.id} className="cita-l par" {...asThing("highlight", item.id, item.text.slice(0, 80), "quote")} tabIndex={0}>
+                <a href={path(item.id)}><blockquote>{item.text}</blockquote></a>
+                <div><textarea key={item.note} className="h-campo suave notas" rows={1} defaultValue={item.note} placeholder={L("Añadir nota", "Add a note")} aria-label={L("Nota de este subrayado", "Note for this highlight")}
+                  onBlur={(e) => { if (e.target.value !== item.note) saveNote(item, e.target.value); }} onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); e.currentTarget.blur(); } }} />
+                  <span className="t3 f0">{formatDate(item.created_at)}</span></div>
+              </li>))}</ul>
+          </section>)}
+          {(cursor > 0 || result.next_cursor !== null) && <nav className="fila paginas" aria-label={L("Páginas de subrayados", "Highlight pages")}>
+            <span className="t3 num">{cursor + 1} {L("a", "to")} {cursor + result.items.length} {L("de", "of")} {result.total}</span>
+            <button className="h-btn h-btn-s" type="button" disabled={cursor === 0} onClick={() => setCursor(Math.max(0, cursor - 30))}>{L("Anterior", "Previous")}</button>
+            <button className="h-btn h-btn-s" type="button" disabled={result.next_cursor === null} onClick={() => setCursor(result.next_cursor)}>{L("Siguiente", "Next")}</button>
+          </nav>}
+        </>}
     </Page>
   );
 }

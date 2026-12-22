@@ -1,23 +1,24 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
-import { Page, Section, Field, Empty, useAction } from "../components/ui.jsx";
+import { L } from "../lang.js";
+import { Field, Page, Section, useAction } from "../components/ui.jsx";
+import { Ic } from "../components/icons.jsx";
 import { formatDuration } from "../format.js";
 
 const TOOLS = [
-  { tool: "describe", label: "Qué suena", help: "Con qué se parece más y qué etiquetas de AudioSet salen." },
-  { tool: "match", label: "Comprobar descripción", help: "¿Suena a lo que escribes? Da veredicto y z.", query: true },
-  { tool: "find", label: "Buscar el momento", help: "En qué tramos de este archivo suena lo que escribes.", query: true },
-  { tool: "timeline", label: "Línea de tiempo", help: "Música, efectos y ambiente por tramos, con volumen y pulso.", detail: true },
-  { tool: "measure", label: "Medir", help: "Volumen, picos, ruido y brillo, sin modelos (rápido)." },
-  { tool: "realness", label: "¿Real o sintético?", help: "Orientativo: calibración débil." },
-  { tool: "sheet", label: "Hoja de sonido", help: "Una imagen con espectrograma, onda, volumen y eventos.", detail: true },
+  { tool: "describe", label: ["Qué suena", "What it sounds like"], help: ["Con qué se parece más", "What it resembles most"] },
+  { tool: "timeline", label: ["Por tramos", "By stretches"], help: ["Música, efectos y ambiente, con volumen y pulso", "Music, effects and ambience, with volume and pulse"], detail: true },
+  { tool: "sheet", label: ["Hoja de sonido", "Sound sheet"], help: ["Espectrograma, onda, volumen y eventos en una imagen", "Spectrogram, wave, volume and events in one image"], detail: true },
+  { tool: "measure", label: ["Medir", "Measure"], help: ["Volumen, picos, ruido y brillo, sin modelos", "Volume, peaks, noise and brightness, without models"] },
+  { tool: "realness", label: ["¿Grabado o sintético?", "Recorded or synthetic?"], help: ["Solo orienta", "Only a hint"] },
+  { tool: "match", label: ["¿Suena a eso?", "Does it sound like that?"], help: ["Compara con lo que escribes", "Compares with what you write"], query: true },
+  { tool: "find", label: ["¿En qué momento?", "At what moment?"], help: ["Los tramos donde suena lo que escribes", "The stretches where what you write sounds"], query: true },
 ];
-
-const STEP = { venv: "creando el entorno", packages: "instalando paquetes", models: "descargando modelos" };
+const STEP = { venv: ["creando el entorno", "creating the environment"], packages: ["instalando paquetes", "installing packages"], models: ["descargando modelos", "downloading models"] };
 const num = (v) => (v === "" || v === undefined ? undefined : Number(v));
 
-/** Sentidos: the listening engine (server/sentidos.js). Prepare it, point it at a sound and read what it hears. */
+/** The listening engine: point it at a sound and read what it hears. */
 export default function Sentidos() {
   const { notify } = useApp();
   const [run, busy] = useAction(notify);
@@ -35,7 +36,6 @@ export default function Sentidos() {
   const [result, setResult] = useState(null);
   const [lib, setLib] = useState({ q: "", deep: false, out: null });
   const logRef = useRef(null);
-
   const load = useCallback(async () => { try { setSt(await api.sentidos.status()); } catch (e) { notify({ kind: "error", text: e.message }); } }, [notify]);
   useEffect(() => { load(); api.sentidos.sources().then((r) => { setSources(r.sources || []); if (r.sources?.[0]) setPick(r.sources[0].path); }).catch(() => {}); }, [load]);
   const settingUp = Boolean(st?.setup?.running);
@@ -47,143 +47,84 @@ export default function Sentidos() {
   useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, [st?.setup?.log?.length]);
 
   const source = () => (mode === "library" ? { path: pick } : mode === "path" ? { path: filePath.trim() } : { url: url.trim() });
-  const haveSource = mode === "library" ? Boolean(pick) : mode === "path" ? Boolean(filePath.trim()) : Boolean(url.trim());
-
+  const haveSource = Boolean(mode === "library" ? pick : mode === "path" ? filePath.trim() : url.trim());
   const analyse = async (t) => {
-    setWorking(t.tool);
-    setResult(null);
+    setWorking(t.tool); setResult(null);
     try {
       const out = await api.sentidos.run({ tool: t.tool, ...source(), query: t.query ? query.trim() : undefined, start: num(from), end: num(to), detail: t.detail ? detail : undefined });
-      setResult({ ...out, label: t.label });
-    } catch (e) { setResult({ ok: false, label: t.label, error: e.message }); } finally { setWorking(""); load(); }
+      setResult({ ...out, label: L(...t.label) });
+    } catch (e) { setResult({ ok: false, label: L(...t.label), error: e.message }); } finally { setWorking(""); load(); }
   };
-
   const searchLibrary = async (e) => {
     e.preventDefault();
     setWorking("lib");
     try { setLib((l) => ({ ...l, out: null })); const out = await api.sentidos.run({ tool: "find", query: lib.q.trim(), deep: lib.deep }); setLib((l) => ({ ...l, out })); }
     catch (err) { notify({ kind: "error", text: err.message }); } finally { setWorking(""); }
   };
-
-  const ready = Boolean(st?.ready);
+  const saveSettings = (patch) => { const settings = { ...st.settings, ...patch }; setSt({ ...st, settings }); run(() => api.sentidos.saveSettings({ idle_min: Number(settings.idle_min), warm: !!settings.warm })).then(load); };
   const needsSetup = st && (!st.installed || !st.ready);
-  const queryMissing = (t) => t.query && !query.trim();
+  const running = st?.worker?.running;
+  const button = (t) => <button key={t.tool} type="button" className="h-btn" title={L(...t.help)} disabled={!haveSource || (t.query && !query.trim()) || Boolean(working) || !st?.installed} onClick={() => analyse(t)}>{working === t.tool ? <span className="h-carga">{L("Escuchando", "Listening")}</span> : L(...t.label)}</button>;
 
   return (
-    <Page title="Sentidos" description="Escucha un sonido en este equipo: qué es, qué música y qué efectos lleva, cuánto suena, si parece grabado o sintético. Usa dos modelos locales (CLAP y AudioSet) que se descargan una vez, unos 1,1 GB. La voz se transcribe aparte: aquí se oye todo lo demás. Un asistente puede hacer lo mismo por MCP (audio_*).">
-      <Section title="Motor" aside={st && <span className={`chip ${ready ? "chip-ok" : needsSetup ? "chip-warn" : ""}`}>{ready ? "Listo" : st.setup?.running ? "Preparando" : "Sin preparar"}</span>}>
-        {!st ? <p className="help">Cargando…</p> : (
-          <div className="grid gap-3">
-            <div className="flex flex-wrap items-center gap-2 text-[13px]" data-testid="sentidos-state">
-              <span className={`chip ${st.installed ? "chip-ok" : ""}`}>Entorno de Python: {st.installed ? "instalado" : "sin instalar"}</span>
-              <span className={`chip ${st.models?.ready || (st.ready && !st.models) ? "chip-ok" : ""}`}>Modelos: {st.models ? (st.models.ready ? "descargados" : "faltan") : st.ready ? "descargados" : "sin comprobar"}</span>
-              <span className={`chip ${st.worker?.running ? "chip-accent" : ""}`}>Motor: {st.worker?.running ? `en marcha${st.worker.calls ? ` · ${st.worker.calls} llamadas` : ""}${st.loaded?.clap ? " · modelos en memoria" : ""}` : "parado"}</span>
-              {st.threads ? <span className="chip">{st.threads} hilos · {st.precision}</span> : null}
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {needsSetup && <button type="button" className="btn btn-primary" disabled={busy || settingUp} onClick={() => run(() => api.sentidos.setup(), "Preparando Sentidos en segundo plano.").then(load)}>{settingUp ? "Preparando…" : "Preparar Sentidos"}</button>}
-              {st.installed && !st.worker?.running && <button type="button" className="btn" disabled={busy} onClick={() => run(() => api.sentidos.start(), "Motor en marcha.").then(load)}>Arrancar el motor</button>}
-              {st.worker?.running && <button type="button" className="btn" disabled={busy} onClick={() => run(() => api.sentidos.stop(), "Motor parado.").then(load)}>Parar el motor</button>}
-            </div>
-            {(settingUp || st.setup?.log?.length > 0) && (
-              <div>
-                {settingUp && <p className="help mb-1 text-[12px]">Paso actual: {STEP[st.setup.step] || st.setup.step}. Puedes salir de esta pantalla: sigue en segundo plano.</p>}
-                {st.setup?.ok === false && st.setup.error && <p className="mb-1 text-[12px]" style={{ color: "var(--danger-ink)" }}>{st.setup.error}</p>}
-                <pre ref={logRef} className="max-h-40 overflow-auto rounded-md border p-2 text-[11px]" style={{ borderColor: "var(--line)", whiteSpace: "pre-wrap" }} data-testid="sentidos-log">{(st.setup.log || []).join("\n")}</pre>
-              </div>
-            )}
-            <form className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" onSubmit={(e) => { e.preventDefault(); run(() => api.sentidos.saveSettings({ idle_min: Number(st.settings.idle_min), warm: !!st.settings.warm }), "Ajustes de Sentidos guardados.").then(load); }}>
-              <Field label="Parar el motor tras (minutos sin uso)" help="0 = no parar nunca. Un motor con los modelos cargados ocupa unos 2 GB de memoria.">
-                <input className="field" type="number" min="0" max="1440" value={st.settings.idle_min} onChange={(e) => setSt({ ...st, settings: { ...st.settings, idle_min: e.target.value } })} />
-              </Field>
-              <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!st.settings.warm} onChange={(e) => setSt({ ...st, settings: { ...st.settings, warm: e.target.checked } })} /> Cargar los modelos al arrancar (la primera consulta responde antes)</label>
-              <button type="submit" className="btn" disabled={busy}>Guardar</button>
-            </form>
-          </div>
-        )}
-      </Section>
+    <Page title={L("Sentidos", "Senses")} actions={st && <>
+      <span className="t3 f1 no-m">{running ? [L("motor en marcha", "engine running"), st.loaded?.clap && L("modelos en memoria", "models in memory")].filter(Boolean).join(", ") : st.installed ? L("motor parado", "engine stopped") : L("sin preparar", "not ready")}</span>
+      {needsSetup && <button type="button" className="h-btn h-btn-1" disabled={busy || settingUp} onClick={() => run(() => api.sentidos.setup()).then(load)}>{settingUp ? L("Preparándolo", "Setting it up") : L("Preparar", "Set up")}</button>}
+      {st.installed && !running && <button type="button" className="h-btn" disabled={busy} onClick={() => run(() => api.sentidos.start()).then(load)}>{L("Arrancar", "Start")}</button>}
+      {running && <button type="button" className="h-btn" disabled={busy} onClick={() => run(() => api.sentidos.stop()).then(load)}>{L("Parar", "Stop")}</button>}</>}>
+      {st && needsSetup && <Section title={settingUp ? L("Preparándose", "Getting ready") : L("Hay que prepararlo una vez", "It needs setting up once")}>
+        <p className="t2">{settingUp ? L(...STEP[st.setup.step] || [st.setup.step, st.setup.step]) : L("Descarga dos modelos que oyen, unos 1,1 GB. Todo se queda en este equipo.", "It downloads two models that listen, about 1.1 GB. Everything stays on this computer.")}</p>
+        {st.setup?.ok === false && st.setup.error && <p className="mal mt-1">{st.setup.error}</p>}
+        {st.setup?.log?.length > 0 && <pre ref={logRef} className="registro" data-testid="sentidos-log">{st.setup.log.join("\n")}</pre>}
+      </Section>}
 
-      <Section title="Analizar un sonido" className="mt-6">
-        <div className="grid gap-3">
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Origen del sonido">
-            {[["library", "Descargado"], ["path", "Ruta del archivo"], ["url", "Enlace"]].map(([m, label]) => (
-              <button key={m} type="button" role="radio" aria-checked={mode === m} className={`btn btn-sm ${mode === m ? "btn-active" : ""}`} onClick={() => setMode(m)}>{label}</button>
-            ))}
-          </div>
-          {mode === "library" && (sources.length === 0
-            ? <Empty text="No hay audios ni vídeos descargados. Descarga uno desde Descargas, o usa una ruta o un enlace." />
-            : (
-              <Field label="Audio o vídeo descargado">
-                <select className="field" value={pick} onChange={(e) => setPick(e.target.value)} data-testid="sentidos-source">
-                  {sources.map((s) => <option key={s.path} value={s.path}>{s.title}{s.duration ? ` · ${formatDuration(s.duration)}` : ""} ({s.kind})</option>)}
-                </select>
-              </Field>
-            ))}
-          {mode === "path" && <Field label="Ruta del archivo" help="Una ruta absoluta de este equipo (mp3, wav, flac, m4a, mp4…)."><input className="field" value={filePath} onChange={(e) => setFilePath(e.target.value)} placeholder="C:\Audio\sonido.wav" /></Field>}
-          {mode === "url" && <Field label="Enlace" help="Si no lo tienes guardado, se baja solo el audio y se guarda en la biblioteca."><input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></Field>}
-          <div className="grid gap-3 sm:grid-cols-4">
-            <Field label="Lo que buscas o esperas" help="Para «Comprobar» y «Buscar» (en inglés rinde mejor: «a dog barking»)." className="sm:col-span-2"><input className="field" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="a door slamming" /></Field>
-            <Field label="Desde (s)"><input className="field" type="number" min="0" step="0.1" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
-            <Field label="Hasta (s)"><input className="field" type="number" min="0" step="0.1" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
-          </div>
-          <Field label="Detalle de la línea de tiempo y la hoja" help="Más detalle etiqueta más eventos y tarda más.">
-            <select className="field sm:max-w-[200px]" value={detail} onChange={(e) => setDetail(e.target.value)}>
-              <option value="low">Bajo</option><option value="normal">Normal</option><option value="high">Alto</option>
-            </select>
-          </Field>
-          <div className="flex flex-wrap gap-2" data-testid="sentidos-tools">
-            {TOOLS.map((t) => (
-              <button key={t.tool} type="button" className="btn" title={t.help} disabled={!haveSource || queryMissing(t) || Boolean(working) || !st?.installed} onClick={() => analyse(t)}>
-                {working === t.tool ? "Escuchando…" : t.label}
-              </button>
-            ))}
-          </div>
-          {!st?.installed && <p className="help text-[12px]">Prepara Sentidos arriba para poder analizar.</p>}
-          {working && <p className="help text-[12px]">La primera consulta carga los modelos y puede tardar un minuto; las siguientes responden en segundos.</p>}
-          {result && (
-            <div className="rounded-md border p-3" style={{ borderColor: result.ok ? "var(--line)" : "var(--danger-line)" }} data-testid="sentidos-result">
-              <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
-                <strong className="text-[14px]">{result.label}{result.source?.label ? ` · ${result.source.label}` : ""}</strong>
-                {result.ok && result.text && <button type="button" className="btn btn-sm" onClick={() => navigator.clipboard?.writeText(result.text).then(() => notify({ kind: "ok", text: "Copiado." }))}>Copiar</button>}
-              </div>
-              {result.ok ? (
-                <>
-                  {result.image_name && <a href={api.sentidos.sheetUrl(result.image_name)} target="_blank" rel="noreferrer"><img src={api.sentidos.sheetUrl(result.image_name)} alt="Hoja de sonido: espectrograma, onda, volumen y eventos" className="mb-2 max-w-full rounded border" style={{ borderColor: "var(--line)" }} /></a>}
-                  <pre className="max-h-[420px] overflow-auto text-[12px]" style={{ whiteSpace: "pre-wrap" }}>{result.text}</pre>
-                  <p className="help mt-1 text-[11px]">Las etiquetas son estimaciones de un modelo; la z dice cuánto se alejan del azar.</p>
-                </>
-              ) : <p className="text-[13px]" style={{ color: "var(--danger-ink)" }}>{result.error}</p>}
+      <Section title={L("Un sonido", "A sound")}>
+        <div className="form">
+          <div className="fila-w">
+            <div className="h-seg" role="group" aria-label={L("De dónde", "From where")}>{[["library", L("Descargado", "Downloaded")], ["path", L("Archivo", "File")], ["url", L("Enlace", "Link")]].map(([m, label]) => <button key={m} type="button" aria-pressed={mode === m} onClick={() => setMode(m)}>{label}</button>)}</div>
+            <div className="crece origen">
+              {mode === "library" && (sources.length === 0 ? <span className="t3">{L("Nada descargado todavía", "Nothing downloaded yet")}</span> : <select className="h-sel" value={pick} onChange={(e) => setPick(e.target.value)} aria-label={L("Audio o vídeo descargado", "Downloaded audio or video")} data-testid="sentidos-source">{sources.map((s) => <option key={s.path} value={s.path}>{s.title}{s.duration ? `, ${formatDuration(s.duration)}` : ""}</option>)}</select>)}
+              {mode === "path" && <input className="h-campo" aria-label={L("Ruta del archivo", "File path")} value={filePath} onChange={(e) => setFilePath(e.target.value)} placeholder="C:\Audio\sonido.wav" />}
+              {mode === "url" && <input className="h-campo" aria-label={L("Enlace", "Link")} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" />}
             </div>
-          )}
+          </div>
+          <div className="campos">
+            <Field label={L("Desde el segundo", "From second")}><input className="h-campo" type="number" min="0" step="0.1" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>
+            <Field label={L("Hasta", "To")}><input className="h-campo" type="number" min="0" step="0.1" value={to} onChange={(e) => setTo(e.target.value)} /></Field>
+            <Field label={L("Detalle de tramos y hoja", "Detail of stretches and sheet")}><select className="h-sel" value={detail} onChange={(e) => setDetail(e.target.value)}><option value="low">{L("Poco", "Low")}</option><option value="normal">{L("Normal", "Normal")}</option><option value="high">{L("Mucho", "High")}</option></select></Field>
+          </div>
+          <div className="fila-w" data-testid="sentidos-tools">{TOOLS.filter((t) => !t.query).map(button)}</div>
+          <div className="fila-w"><input className="h-campo" style={{ width: 260 }} aria-label={L("Lo que buscas", "What you look for")} value={query} onChange={(e) => setQuery(e.target.value)} placeholder={L("a door slamming (mejor en inglés)", "a door slamming")} />{TOOLS.filter((t) => t.query).map(button)}</div>
         </div>
+        {result && <div className="resultado" data-testid="sentidos-result">
+          <div className="fila"><b>{result.label}</b><span className="t3 corta crece">{result.source?.label}</span>{result.ok && result.text && <button type="button" className="h-btn h-btn-s" onClick={() => navigator.clipboard?.writeText(result.text).then(() => notify({ kind: "ok", text: L("Copiado", "Copied") }))}>{L("Copiar", "Copy")}</button>}</div>
+          {result.ok ? <>
+            {result.image_name && <a href={api.sentidos.sheetUrl(result.image_name)} target="_blank" rel="noreferrer"><img src={api.sentidos.sheetUrl(result.image_name)} alt={L("Hoja de sonido: espectrograma, onda, volumen y eventos", "Sound sheet: spectrogram, wave, volume and events")} /></a>}
+            <pre>{result.text}</pre>
+          </> : <p className="mal">{result.error}</p>}
+        </div>}
       </Section>
 
-      <Section title="Buscar un sonido en los vídeos digeridos" className="mt-6">
-        <form onSubmit={searchLibrary} className="grid gap-3">
-          <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
-            <Field label="Qué suena" help="Palabras de la banda sonora de los digests: «orchestral», «piano», «cafe»…"><input className="field" value={lib.q} onChange={(e) => setLib({ ...lib, q: e.target.value })} placeholder="orchestral" required /></Field>
-            <button type="submit" className="btn btn-primary" disabled={working === "lib" || !lib.q.trim()}>{working === "lib" ? "Buscando…" : "Buscar"}</button>
-          </div>
-          <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={lib.deep} onChange={(e) => setLib({ ...lib, deep: e.target.checked })} /> Ordenar además los archivos descargados escuchándolos (lento, usa los modelos)</label>
+      <Section title={L("En los vídeos pasados a texto", "In the videos turned into text")}>
+        <form onSubmit={searchLibrary} className="fila-w">
+          <input className="h-campo" style={{ width: 260 }} aria-label={L("Qué suena", "What it sounds like")} value={lib.q} onChange={(e) => setLib({ ...lib, q: e.target.value })} placeholder="orchestral, piano, cafe" required />
+          <button type="submit" className="h-btn" disabled={working === "lib" || !lib.q.trim()}>{L("Buscar", "Search")}</button>
+          <label className="fila"><input type="checkbox" className="h-cas" checked={lib.deep} onChange={(e) => setLib({ ...lib, deep: e.target.checked })} />{L("Escuchar también lo descargado, es lento", "Listen to the downloads too, it is slow")}</label>
+          {working === "lib" && <span className="h-carga">{L("Buscando", "Searching")}</span>}
         </form>
-        {lib.out && (
-          <div className="mt-3" data-testid="sentidos-search">
-            {lib.out.indexed?.length ? (
-              <ul>
-                {lib.out.indexed.map((h) => (
-                  <li key={`${h.link_id}-${h.ref}`} className="border-b border-[var(--line)] py-2 text-[13px]">
-                    <a className="font-semibold hover:underline" href={`#/link/${h.link_id}`}>{h.title || h.link_id}</a>
-                    <span className="help"> · {formatDuration(h.start_s)}–{formatDuration(h.end_s)}</span>
-                    <div>{h.label}</div>
-                    {h.also && <div className="help text-[12px]">AudioSet: {h.also}</div>}
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="help text-[13px]">Ningún digest tiene esas palabras en su banda sonora.</p>}
-            {lib.out.library && <pre className="mt-3 max-h-[320px] overflow-auto text-[12px]" style={{ whiteSpace: "pre-wrap" }}>{lib.out.library.ok ? lib.out.library.text : lib.out.library.error}</pre>}
-          </div>
-        )}
+        {lib.out && <div className="mt-3" data-testid="sentidos-search">
+          {lib.out.indexed?.length ? <ul>{lib.out.indexed.map((h) => (
+            <li key={`${h.link_id}-${h.ref}`} className="h-linea"><Ic n="audio" /><div className="crece"><a className="enl" href={`#/link/${h.link_id}?from=%23%2Fsentidos`}>{h.title || h.link_id}</a><span className="t3 f1 num"> {formatDuration(h.start_s)} {L("a", "to")} {formatDuration(h.end_s)}</span><span className="block t2">{h.label}{h.also ? `, ${h.also}` : ""}</span></div></li>))}</ul>
+            : <p className="t3">{L("Ninguno suena así", "None sounds like that")}</p>}
+          {lib.out.library && <pre className="registro">{lib.out.library.ok ? lib.out.library.text : lib.out.library.error}</pre>}
+        </div>}
       </Section>
+
+      {st && <Section title={L("Motor", "Engine")}>
+        <div className="ajuste"><span>{L("Pararlo tras estos minutos sin uso", "Stop it after these minutes unused")}<small className="t3 block">{L("0 no lo para. Con los modelos cargados ocupa unos 2 GB.", "0 never stops it. With the models loaded it takes about 2 GB.")}</small></span><input className="h-campo num" type="number" min="0" max="1440" defaultValue={st.settings.idle_min} key={st.settings.idle_min} aria-label={L("Minutos sin uso", "Minutes unused")} onBlur={(e) => { if (Number(e.target.value) !== Number(st.settings.idle_min)) saveSettings({ idle_min: e.target.value }); }} /></div>
+        <label className="ajuste"><span>{L("Cargar los modelos al arrancar", "Load the models when starting")}</span><input type="checkbox" className="h-int" checked={!!st.settings.warm} onChange={(e) => saveSettings({ warm: e.target.checked })} /></label>
+        <p className="t3 f1 mt-1" data-testid="sentidos-state">{[L("Entorno", "Environment") + (st.installed ? L(" instalado", " installed") : L(" sin instalar", " not installed")), st.models ? (st.models.ready ? L("modelos descargados", "models downloaded") : L("faltan los modelos", "models missing")) : "", running && st.worker.calls ? L(`${st.worker.calls} consultas`, `${st.worker.calls} queries`) : "", st.threads ? L(`${st.threads} hilos, ${st.precision}`, `${st.threads} threads, ${st.precision}`) : ""].filter(Boolean).join(", ")}</p>
+      </Section>}
     </Page>
   );
 }

@@ -413,6 +413,11 @@ const MIGRATIONS = [
   CREATE INDEX idx_link_versions ON link_versions(link_id, role);
   ALTER TABLE links ADD COLUMN looked_at TEXT NULL;
   `,
+  // highlights made on the page itself (page-highlights.js): their colour and where they are on it
+  `
+  ALTER TABLE highlights ADD COLUMN color TEXT NOT NULL DEFAULT '';
+  ALTER TABLE highlights ADD COLUMN anchor TEXT NOT NULL DEFAULT '';
+  `,
 ];
 
 // FTS5 is attempted at init(); if the runtime's SQLite build lacks it we fall

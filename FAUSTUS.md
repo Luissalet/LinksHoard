@@ -42,6 +42,8 @@ Las herramientas que abren una ventana en el escritorio lo declaran con la anota
 
 `search_highlights` busca citas por texto, nota o título. Devuelve direcciones exactas y admite `format: "markdown"`. `update_links_batch` etiqueta, archiva, restaura o cambia el estado de lectura de un conjunto de enlaces. `import_links` importa listas de URL y marcadores. `list_links` admite `favorite` antes de paginar. `save_link` devuelve la dirección de familia de la lectura al guardarla.
 
+`page_highlights {url}` da los subrayados hechos en una web, con su nota, su color y su sitio en ella; `page_highlight_save` guarda uno (y la página, si no estaba) y `page_highlight_remove` lo quita. `capture_page {url, html | data_base64}` guarda la página tal como la muestra el navegador. Son las que usa la extensión del Hub.
+
 `reading_passages` consulta y modifica la selección ordenada de pasajes exactos de una lectura. `reading_delivery_targets` lista proyectos y cuadernos disponibles. `reading_deliveries` envía los pasajes a un cuaderno o a una hipótesis con las referencias y revisiones originales. Puede recuperar un recibo por su identificador y reintentar la misma entrega. La API y el lector comparten las operaciones y los recibos persistentes.
 
 `publish_reading` publica una lectura y sus subrayados bajo las mismas URI que el importador, e informa de qué confirmó la memoria. `file_reading` archiva el texto extraído como documento y devuelve la URI del documento y la de la lectura original.

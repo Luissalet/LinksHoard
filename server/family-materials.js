@@ -5,6 +5,7 @@ import crypto from "node:crypto";
 import { db } from "./db.js";
 import * as links from "./links.js";
 import { getHighlight } from "./highlights.js";
+import { exactAddress, placeOf } from "./page-highlights.js";
 import { getCollection } from "./reading-collections.js";
 import { listenAudioFile, listenLines, listenView } from "./listen.js";
 import { videoView } from "./videoinsight.js";
@@ -41,7 +42,7 @@ function linkThings(q) {
     .all(...params, q.limit);
   return rows.map((r) => thing("link", r.id, r.title || r.url, {
     updated: r.updated, created: r.saved_at, revision: linkRevision(r), ...(found ? { matched: true } : {}),
-    summary: [r.site, KIND[r.kind], r.word_count ? `${r.word_count.toLocaleString("es")} palabras` : r.fetch_status === "failed" ? "sin texto" : ""].filter(Boolean).join(" · "),
+    web: r.url, summary: [r.site, KIND[r.kind], r.word_count ? `${r.word_count.toLocaleString("es")} palabras` : r.fetch_status === "failed" ? "sin texto" : ""].filter(Boolean).join(" · "),
   }));
 }
 
@@ -50,9 +51,9 @@ function highlightThings(q) {
   if (q.id) { where.push("h.id = ?"); params.push(q.id); }
   if (q.since) { where.push("h.created_at >= ?"); params.push(q.since.toISOString()); }
   if (q.text) { where.push("(instr(lower(h.text), lower(?)) > 0 OR instr(lower(h.note), lower(?)) > 0)"); params.push(q.text, q.text); }
-  return db().prepare(`SELECT h.id, h.text, h.note, h.created_at, coalesce(nullif(l.title, ''), l.url) AS title FROM highlights h JOIN links l ON l.id = h.link_id
+  return db().prepare(`SELECT h.id, h.text, h.note, h.created_at, l.url, coalesce(nullif(l.title, ''), l.url) AS title FROM highlights h JOIN links l ON l.id = h.link_id
       ${where.length ? `WHERE ${where.join(" AND ")}` : ""} ORDER BY h.created_at DESC LIMIT ?`).all(...params, q.limit)
-    .map((r) => thing("highlight", r.id, r.text.replace(/\s+/g, " ").slice(0, 90), { updated: r.created_at, revision: sha(`${r.text}\n${r.note}`), summary: r.title, ...(q.text ? { matched: true } : {}) }));
+    .map((r) => thing("highlight", r.id, r.text.replace(/\s+/g, " ").slice(0, 90), { updated: r.created_at, revision: sha(`${r.text}\n${r.note}`), web: r.url, summary: r.title, ...(q.text ? { matched: true } : {}) }));
 }
 
 function collectionThings(q) {
@@ -75,7 +76,8 @@ function collectionMarkdown(collection) {
   return [`# ${collection.name}`, collection.description, ...collection.items.map((item) => pageMarkdown(links.getLink(item.id), 2))].filter(Boolean).join("\n\n");
 }
 function quoteMarkdown(h, link) {
-  return [h.text.split(/\r?\n/).map((l) => `> ${l}`).join("\n"), h.note, [link.title, link.url].filter(Boolean).join(" · ")].filter(Boolean).join("\n\n");
+  const by = [link.byline, link.title || link.site].filter(Boolean).join(", ").replace(/[[\]]/g, "");
+  return [h.text.split(/\r?\n/).map((l) => `> ${l}`).join("\n"), h.note, `[${by || link.url}](${exactAddress(link.url, h)})`].filter(Boolean).join("\n\n");
 }
 
 async function preview(ref) {
@@ -109,7 +111,8 @@ function material(ref, type) {
   if (ref.kind === "highlight") {
     const h = getHighlight(ref.id), link = h && links.getLink(h.link_id);
     if (!link) return null;
-    return type === "quote/json" ? data({ uri: `hoard://links/link/${link.id}`, title: link.title || link.url, text: h.text, note: h.note || undefined, url: link.url }) : content(quoteMarkdown(h, link));
+    const place = placeOf(h);
+    return type === "quote/json" ? data({ uri: `hoard://links/link/${link.id}`, title: link.title || link.url, text: h.text, note: h.note || undefined, url: exactAddress(link.url, h), author: link.byline || undefined, locator: place?.heading || undefined }) : content(quoteMarkdown(h, link));
   }
   if (ref.kind === "collection") {
     const c = getCollection(ref.id);

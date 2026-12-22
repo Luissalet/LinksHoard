@@ -69,7 +69,7 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   app.disable("x-powered-by");
   app.use(createGuard({ allowedHosts }));
   // the browser extension sends whole pages and documents (a PDF as base64); body-parser skips a body already parsed
-  app.use("/api/capture", express.json({ limit: "64mb" }));
+  app.use(["/api/capture", "/api/agent/call"], express.json({ limit: "64mb" })); // a page as the browser shows it
   app.use(express.json({ limit: "10mb" }));
   installRoutes(app, { version, dataDirConfigured });
   installMediaRoutes(app);

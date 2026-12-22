@@ -20,6 +20,7 @@ test("migration 7 re-keys the saved links with the shared rules and leaves a key
     const latestVersion = db.prepare("SELECT MAX(version) AS v FROM schema_version").get().v;
     // Go back to before migration 7. Drop later tables and columns so those migrations also run again.
     db.exec("ALTER TABLE watches DROP COLUMN check_engine");
+    db.exec("ALTER TABLE highlights DROP COLUMN color; ALTER TABLE highlights DROP COLUMN anchor");
     db.exec("ALTER TABLE watches DROP COLUMN list_selector; ALTER TABLE watches DROP COLUMN list_pages");
     db.exec("DROP TABLE link_frames; DROP TABLE link_segments; DROP TABLE link_media; DROP TABLE IF EXISTS link_segments_fts");
     db.exec("DROP TABLE link_visual; DROP TABLE link_digest; DROP TABLE IF EXISTS link_visual_fts");

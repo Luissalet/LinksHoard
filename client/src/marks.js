@@ -11,7 +11,7 @@ export function findMarks(text, highlights) {
     const plain = text.indexOf(h.text);
     if (plain >= 0) { at = plain; length = h.text.length; }
     else { const found = new RegExp(words.map(escape).join("\\s+"), "u").exec(text); if (found) { at = found.index; length = found[0].length; } }
-    if (at >= 0) marks.push({ id: h.id, start: at, end: at + length, note: h.note, proposed: !!h.proposed });
+    if (at >= 0) marks.push({ id: h.id, start: at, end: at + length, note: h.note, color: h.color || "", proposed: !!h.proposed });
   }
   return marks.sort((a, b) => a.start - b.start || b.end - a.end);
 }

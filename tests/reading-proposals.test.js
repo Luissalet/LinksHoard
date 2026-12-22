@@ -7,6 +7,7 @@ import { createApp } from "../server/app.js";
 import { close } from "../server/db.js";
 import { applyFetchResult, createLink, getLink, updateLink } from "../server/links.js";
 import { listHighlights } from "../server/highlights.js";
+import { savePageHighlight } from "../server/page-highlights.js";
 import { collections, getCollection } from "../server/reading-collections.js";
 
 process.env.LINKS_WATCHES = "0";
@@ -78,4 +79,18 @@ test("a new collection and its order are proposed, and only what is kept appears
   assert.deepEqual(getCollection(collection.id).items.map((i) => i.id), [a, b, c]);
   const out = await send("POST", `/api/family/proposals/${moved.proposal.id}/decide`, { keep: "all" });
   assert.deepEqual(getCollection(collection.id).items.map((i) => i.id), [c, a, b], JSON.stringify(out.body));
+});
+
+test("taking away a highlight made on the web page and undoing it brings back its colour, its place and its date", async () => {
+  const link = saved("https://ejemplo.es/faro", "El faro", "Con marea alta el haz se acerca.");
+  const anchor = JSON.stringify({ exact: "el haz se acerca", prefix: "Con marea alta ", suffix: "." });
+  savePageHighlight({ id: "h-faro-0001", url: "https://ejemplo.es/faro", text: "el haz se acerca", note: "Medirlo", color: "blue", anchor, created_at: "2026-11-02T10:00:00.000Z" });
+  const [before] = listHighlights(link.id);
+  assert.deepEqual([before.color, before.anchor, before.created_at], ["blue", anchor, "2026-11-02T10:00:00.000Z"]);
+  const opened = (await send("POST", "/api/family/proposals", { uri: `hoard://links/link/${link.id}`, request: "Quita lo que sobra", changes: [{ op: "delete", path: "highlights/h-faro-0001" }] })).body;
+  const id = opened.proposal?.id ?? opened.id;
+  assert.equal((await send("POST", `/api/family/proposals/${id}/decide`, { keep: "all" })).body.kept.length, 1);
+  assert.equal(listHighlights(link.id).length, 0);
+  assert.equal((await send("POST", `/api/family/proposals/${id}/undo`, {})).body.ok, true);
+  assert.deepEqual(listHighlights(link.id).map((h) => ({ ...h })), [{ ...before }]);
 });

@@ -88,8 +88,11 @@ hoard-proposal{display:block}hoard-proposal:defined:not([data-empty]){padding:14
 .modo .idioma{width:auto;max-width:170px}.modo .traducir{margin-left:auto}.papel.h-hoja .modo .t3{color:#55534d}
 .texto{font-family:var(--hoard-serif);font-size:17px;line-height:28px;text-wrap:pretty;overflow-wrap:anywhere}
 .texto>p+p,.texto>p+.salto,.texto>.salto+p{margin-top:.72em}
-.texto mark,.fold-notes mark{background:linear-gradient(transparent 8%,rgba(228,170,42,.44) 8% 92%,transparent 92%);color:inherit;cursor:pointer}
-.papel.noche .texto mark{background:linear-gradient(transparent 8%,rgba(228,170,42,.3) 8% 92%,transparent 92%)}
+.texto mark,.fold-notes mark{background:linear-gradient(transparent 8%,rgba(var(--subraya,228,170,42),.44) 8% 92%,transparent 92%);color:inherit;cursor:pointer}
+.papel.noche .texto mark{background:linear-gradient(transparent 8%,rgba(var(--subraya,228,170,42),.3) 8% 92%,transparent 92%)}
+/* El color que se le dio en la propia web */
+[data-color=green]{--subraya:104,170,96}[data-color=blue]{--subraya:92,150,214}[data-color=pink]{--subraya:216,108,150}
+.nota:is([data-color=green],[data-color=blue],[data-color=pink]):not(.ahora){border-left-color:rgb(var(--subraya))}
 .texto mark.ahora{box-shadow:0 2px 0 #b8810f}
 .texto mark.propuesto{background:none;border-bottom:2px dashed #b8810f}
 .reader-paragraph{position:relative;scroll-margin:120px;outline:none}

@@ -22,7 +22,7 @@ export function loadLink(id) {
   return {
     title: link.title, notes: link.notes, tags: Object.fromEntries(link.tags.map((tag) => [tag, true])),
     read: !!link.read_at, archived: link.archived, favorite: link.favorite, queued: queuedReading(id),
-    highlights: listHighlights(id).map((h) => ({ id: h.id, text: h.text, note: h.note })),
+    highlights: listHighlights(id).map((h) => ({ id: h.id, text: h.text, note: h.note, layout: { color: h.color, anchor: h.anchor, created_at: h.created_at } })),
   };
 }
 

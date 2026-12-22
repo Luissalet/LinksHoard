@@ -76,11 +76,12 @@ export function updateHighlight(id, patch) {
   return getHighlight(id);
 }
 
-/** Put a highlight back under the id it had (undo), or a proposed one under its own. */
-export function restoreHighlight(linkId, { id, text, note = "" }) {
+/** Put a highlight back under the id it had (undo), or a proposed one under its own. `layout`: its colour, its place on the web page and its date. */
+export function restoreHighlight(linkId, { id, text, note = "", layout = {} }) {
   if (!getLink(linkId)) throw Object.assign(new Error("El enlace no existe."), { status: 404 });
   const data = highlightInput.parse({ text, note });
-  db().prepare("INSERT OR IGNORE INTO highlights (id, link_id, text, note, created_at) VALUES (?, ?, ?, ?, ?)").run(id, linkId, data.text, data.note, now());
+  db().prepare("INSERT OR IGNORE INTO highlights (id, link_id, text, note, color, anchor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+    .run(id, linkId, data.text, data.note, String(layout?.color || ""), String(layout?.anchor || ""), String(layout?.created_at || now()));
   family.emit("links.highlight.added", { highlight_id: id, link_id: linkId });
   return getHighlight(id);
 }

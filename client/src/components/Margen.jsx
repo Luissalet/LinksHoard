@@ -47,7 +47,7 @@ export default function Margen({ body, aligned, layoutKey, link, highlights, act
       {highlights.length > 0 && <h2 className="margen-t">{L("Subrayados", "Highlights")}<span className="crece" />{pending && <button type="button" className="enl f1" onClick={() => onCards(null)} disabled={busy}>{L("Todos a Hypatia", "All to Hypatia")}</button>}</h2>}
       <ul ref={list} className="margen-n">
         {highlights.map((h) => (
-          <li key={h.id} id={`highlight-${h.id}`} data-card={h.id} tabIndex={-1} className={`nota par ${active === h.id ? "ahora" : ""}`} aria-current={active === h.id ? "true" : undefined} data-proposal-path={`highlights/${h.id}`} {...asThing("highlight", h.id, h.text.slice(0, 80), "quote")}
+          <li key={h.id} id={`highlight-${h.id}`} data-card={h.id} data-color={h.color || undefined} tabIndex={-1} className={`nota par ${active === h.id ? "ahora" : ""}`} aria-current={active === h.id ? "true" : undefined} data-proposal-path={`highlights/${h.id}`} {...asThing("highlight", h.id, h.text.slice(0, 80), "quote")}
             onClick={(e) => { onActive(h.id); if (e.target.closest("button,textarea")) return; body.current?.querySelector(`mark[data-h="${CSS.escape(h.id)}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }); }}>
             {hasFamilyUri(h.text) ? <FamilyLinks as="blockquote" key={`hl:${h.text}`}>{h.text}</FamilyLinks> : <blockquote>{h.text}</blockquote>}
             <textarea key={`${h.id}:${h.note}`} className="h-campo suave notas" rows={1} placeholder={L("Añadir nota", "Add a note")} aria-label={L("Nota del subrayado", "Highlight note")} defaultValue={h.note}

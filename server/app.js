@@ -105,5 +105,5 @@ export function createApp({ dataDir, dataDirConfigured = false, serveStatic = tr
   if (serveStatic && fs.existsSync(DIST)) installSpa(app, DIST, { express });
   else app.all(/^\/api(\/.*)?$/, (req, res) => res.status(404).json({ error: "Ruta no encontrada.", code: "not_found" }));
   installErrorHandlers(app);
-  return { app, token, version };
+  return { app, token, version, proposals };
 }

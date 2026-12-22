@@ -11,7 +11,7 @@ import { savePageHighlight } from "../server/page-highlights.js";
 import { collections, getCollection } from "../server/reading-collections.js";
 
 process.env.LINKS_WATCHES = "0";
-let server, base, token, dir;
+let server, base, token, dir, proposals;
 const send = async (method, route, body, headers = {}) => {
   const r = await fetch(base + route, { method, headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...headers }, body: body && JSON.stringify(body) });
   return { status: r.status, body: await r.json() };
@@ -30,11 +30,11 @@ const proposal = async (id) => (await send("GET", `/api/family/proposals/${id}`)
 before(async () => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "links-proposals-"));
   const made = createApp({ dataDir: dir, serveStatic: false });
-  token = made.token;
+  ({ token, proposals } = made);
   await new Promise((done) => { server = made.app.listen(0, "127.0.0.1", done); });
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(() => { server.close(); close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(() => { server.close(); proposals.close(); close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 test("the changes of an agent on a reading wait apart: some are kept, some discarded and one undone", async () => {
   const link = saved("https://ejemplo.es/muro", "El muro", "La cal deja pasar el vapor. El cemento no.");

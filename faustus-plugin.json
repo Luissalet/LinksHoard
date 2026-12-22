@@ -1,6 +1,10 @@
 {
   "schema": 1,
   "x-family": {
+    "news": [
+      {"id": "video-read", "since": "2026-12-22", "says": {"es": "Un vídeo guardado se ve y se lee a la vez: pulsas una frase y suena desde ahí", "en": "A saved video is watched and read at once: press a sentence and it plays from there"}, "try": {"open": "/#/videos"}, "words": "vídeo charla conferencia transcripción capítulos resumen ver leer buscar dicho"},
+      {"id": "saved-copy", "since": "2026-12-22", "says": {"es": "Cuando cambia una página que guardaste, te enseña qué ha cambiado y rehace lo que hiciste con ella", "en": "When a page you saved changes, it shows what changed and redoes what you made with it"}, "try": {"open": "/#/vigia"}, "words": "vigilar cambio versión precio norma web copia presentación poner al día"}
+    ],
     "milestones": {"v": 1},
     "materials": {
       "v": 1,

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
 import { formatDuration } from "../format.js";
+import SoundWave from "./SoundWave.jsx";
 
 const STATUS_TEXT = {
   none: "Todavía sin analizar.",
@@ -25,6 +26,8 @@ const clock = (seconds) => formatDuration(seconds) || "0:00";
 export default function VideoInsight({ linkId, kind, notify, segment, startAt }) {
   const [reading, setReading] = useState(null);      // the file to play, its chapters and what it is about
   const [now, setNow] = useState(0);
+  const [picked, setPicked] = useState(null);        // the stretch picked on the wave, [from, to] in seconds
+  const last = useRef(0);
   const player = useRef(null);
   const begun = useRef(false);
   const [view, setView] = useState(null);
@@ -131,7 +134,12 @@ export default function VideoInsight({ linkId, kind, notify, segment, startAt })
       )}
 
       {reading?.play && <video ref={player} className="mt-3 max-h-[420px] w-full rounded-md bg-black" controls playsInline preload="metadata" src={reading.play} poster={frames[0]?.url}
-        onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} onLoadedMetadata={(e) => { if (now > 0) e.currentTarget.currentTime = now; }} />}
+        onTimeUpdate={(e) => { const t = e.currentTarget.currentTime, before = last.current; last.current = t; setNow(t); if (picked && before >= picked[0] && before < picked[1] && t >= picked[1] && t - before < 1) e.currentTarget.pause(); }} onLoadedMetadata={(e) => { if (now > 0) e.currentTarget.currentTime = now; }} />}
+      {reading?.play && <div className="mt-2">
+        <SoundWave src={`/api/links/${linkId}/video/wave`} at={now} picked={picked} onPick={setPicked} bands={segments.map((s) => ({ at: s.start_s, to: s.end_s }))}
+          onSeek={(s) => { last.current = s; seek(s, false); }} onToggle={() => { const v = player.current; if (!v) return; if (!v.paused) { v.pause(); return; } if (picked && (v.currentTime < picked[0] || v.currentTime >= picked[1] - 0.1)) { last.current = picked[0]; seek(picked[0]); } else v.play().catch(() => {}); }} />
+        {picked && <p className="help mt-1 text-[12px]">Tramo {clock(picked[0])}–{clock(picked[1])} · <button type="button" className="btn-link" onClick={() => { last.current = picked[0]; seek(picked[0]); }}>Oír el tramo</button> · <button type="button" className="btn-link" onClick={() => setPicked(null)}>Quitar</button></p>}
+      </div>}
       {reading?.about && <p className="mt-3 text-[14px]">{reading.about}</p>}
       {reading?.points?.length > 0 && <ul className="mt-2 list-disc pl-5 text-[13px]">{reading.points.map((p) => <li key={p}>{p}</li>)}</ul>}
       {reading?.chapters?.length > 0 && <ol className="mt-3" aria-label="Capítulos">

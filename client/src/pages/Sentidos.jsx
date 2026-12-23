@@ -3,6 +3,7 @@ import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { Page, Section, Field, Empty, useAction } from "../components/ui.jsx";
 import { formatDuration } from "../format.js";
+import SoundWave from "../components/SoundWave.jsx";
 
 const TOOLS = [
   { tool: "describe", label: "Qué suena", help: "Con qué se parece más y qué etiquetas de AudioSet salen." },
@@ -16,6 +17,66 @@ const TOOLS = [
 
 const STEP = { venv: "creando el entorno", packages: "instalando paquetes", models: "descargando modelos" };
 const num = (v) => (v === "" || v === undefined ? undefined : Number(v));
+const clock = (s) => formatDuration(s) || "0:00";
+
+/**
+ * The chosen sound, to hear it and see it: where there is voice (from the transcript, when the link has one), where it is heard
+ * now, and the stretch picked, which is the same one as «Desde» and «Hasta».
+ */
+function Listen({ source, file, picked, onPick, heard }) {
+  const player = useRef(null);
+  const last = useRef(0);
+  const [now, setNow] = useState(0);
+  const [voice, setVoice] = useState([]);
+  useEffect(() => {
+    setNow(0);
+    setVoice([]);
+    if (!source?.link_id) return undefined;
+    let here = true;
+    api.links.video(source.link_id).then((v) => { if (here) setVoice((v.transcript?.segments || []).map((s) => ({ at: s.start_s, to: s.end_s }))); }).catch(() => {});
+    return () => { here = false; };
+  }, [file, source?.link_id]);
+
+  const seek = (s) => { setNow(s); last.current = s; if (player.current) player.current.currentTime = s; };
+  const toggle = () => {
+    const p = player.current;
+    if (!p) return;
+    if (!p.paused) { p.pause(); return; }
+    if (picked && (p.currentTime < picked[0] || p.currentTime >= picked[1] - 0.1)) seek(picked[0]);
+    p.play().catch(() => {});
+  };
+  // With a stretch picked, playing stops where it ends.
+  const tick = (e) => {
+    const t = e.currentTarget.currentTime, before = last.current;
+    last.current = t;
+    setNow(t);
+    if (picked && before >= picked[0] && before < picked[1] && t >= picked[1] && t - before < 1) e.currentTarget.pause();
+  };
+  const found = heard?.tool === "find" ? heard.data?.segments || [] : [];
+  const sections = heard?.tool === "timeline" ? heard.data?.sections || [] : [];
+  const Player = source?.kind === "video" ? "video" : "audio";
+
+  return (
+    <div className="grid gap-2" data-testid="sentidos-listen">
+      {source?.url && <Player key={source.url} ref={player} className={Player === "video" ? "max-h-[420px] w-full rounded-md bg-black" : "w-full"} controls playsInline preload="metadata" src={source.url}
+        onTimeUpdate={tick} onSeeked={(e) => { last.current = e.currentTarget.currentTime; setNow(e.currentTarget.currentTime); }} />}
+      <SoundWave key={file} src={`/api/sentidos/wave?path=${encodeURIComponent(file)}`} at={now} picked={picked} onPick={onPick} onSeek={seek} onToggle={source?.url ? toggle : undefined}
+        bands={found.length ? found.map((s) => ({ at: s.start, to: s.end })) : voice}
+        marks={heard?.tool === "timeline" ? (heard.data?.events || []).filter((e) => e.exposed !== false).map((e) => e.t) : []} />
+      <p className="help text-[12px]">
+        {picked ? <>Tramo {clock(picked[0])}–{clock(picked[1])} · <button type="button" className="btn-link" onClick={() => onPick(null)}>Entero</button></> : "Arrastra sobre la onda para analizar solo un tramo."}
+        {!found.length && voice.length > 0 && <> · Sombreado: donde hay voz.</>}
+        {found.length > 0 && <> · Sombreado: donde suena lo que buscas.</>}
+      </p>
+      {(sections.length > 0 || found.length > 0) && <ol className="max-h-[220px] overflow-y-auto" data-testid="sentidos-stretches">
+        {(sections.length ? sections : found).map((s) => <li key={s.start} className="flex gap-3 text-[13px]">
+          <button type="button" className="btn-link w-[96px] shrink-0 text-left tabular-nums" onClick={() => { seek(s.start); onPick([Math.round(s.start * 10) / 10, Math.round(s.end * 10) / 10]); }}>{clock(s.start)}–{clock(s.end)}</button>
+          <span className={now > 0 && now >= s.start && now < s.end ? "font-semibold" : ""}>{s.label || s.verdict || ""}</span>
+        </li>)}
+      </ol>}
+    </div>
+  );
+}
 
 /** Sentidos: the listening engine (server/sentidos.js). Prepare it, point it at a sound and read what it hears. */
 export default function Sentidos() {
@@ -46,6 +107,12 @@ export default function Sentidos() {
   }, [settingUp, load]);
   useEffect(() => { if (logRef.current) logRef.current.scrollTop = logRef.current.scrollHeight; }, [st?.setup?.log?.length]);
 
+  const chosen = mode === "library" ? sources.find((s) => s.path === pick) : null;
+  const file = mode === "library" ? pick : mode === "path" && /\.\w{2,5}$/.test(filePath.trim()) ? filePath.trim() : "";
+  // «Desde» and «Hasta» are the stretch: typing them shades it, dragging on the wave fills them.
+  const picked = from !== "" || to !== "" ? [Number(from) || 0, to === "" ? chosen?.duration || Number(from) || 0 : Number(to)] : null;
+  const setPicked = (s) => { setFrom(s ? String(s[0]) : ""); setTo(s ? String(s[1]) : ""); };
+  useEffect(() => { setFrom(""); setTo(""); setResult(null); }, [file]);
   const source = () => (mode === "library" ? { path: pick } : mode === "path" ? { path: filePath.trim() } : { url: url.trim() });
   const haveSource = mode === "library" ? Boolean(pick) : mode === "path" ? Boolean(filePath.trim()) : Boolean(url.trim());
 
@@ -53,7 +120,7 @@ export default function Sentidos() {
     setWorking(t.tool);
     setResult(null);
     try {
-      const out = await api.sentidos.run({ tool: t.tool, ...source(), query: t.query ? query.trim() : undefined, start: num(from), end: num(to), detail: t.detail ? detail : undefined });
+      const out = await api.sentidos.run({ tool: t.tool, ...source(), query: t.query ? query.trim() : undefined, start: num(from), end: num(to), detail: t.detail ? detail : undefined, with_data: ["timeline", "find"].includes(t.tool) });
       setResult({ ...out, label: t.label });
     } catch (e) { setResult({ ok: false, label: t.label, error: e.message }); } finally { setWorking(""); load(); }
   };
@@ -121,6 +188,7 @@ export default function Sentidos() {
             ))}
           {mode === "path" && <Field label="Ruta del archivo" help="Una ruta absoluta de este equipo (mp3, wav, flac, m4a, mp4…)."><input className="field" value={filePath} onChange={(e) => setFilePath(e.target.value)} placeholder="C:\Audio\sonido.wav" /></Field>}
           {mode === "url" && <Field label="Enlace" help="Si no lo tienes guardado, se baja solo el audio y se guarda en la biblioteca."><input className="field" value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" /></Field>}
+          {file && <Listen source={chosen} file={file} picked={picked && picked[1] > picked[0] ? picked : null} onPick={setPicked} heard={result?.ok ? result : null} />}
           <div className="grid gap-3 sm:grid-cols-4">
             <Field label="Lo que buscas o esperas" help="Para «Comprobar» y «Buscar» (en inglés rinde mejor: «a dog barking»)." className="sm:col-span-2"><input className="field" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="a door slamming" /></Field>
             <Field label="Desde (s)"><input className="field" type="number" min="0" step="0.1" value={from} onChange={(e) => setFrom(e.target.value)} /></Field>

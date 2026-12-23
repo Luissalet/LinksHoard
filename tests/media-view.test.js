@@ -67,6 +67,8 @@ test("a video of the library is listed with its strip and opens with its file an
     const part = await fetch(`${s.base}${opened.play}`, { headers: { Range: "bytes=0-99" } });
     assert.deepEqual([part.status, part.headers.get("content-type"), (await part.arrayBuffer()).byteLength], [206, "video/mp4", 100]);
     assert.equal((await s.call("GET", `/api/sentidos/wave?path=${encodeURIComponent(clip)}`)).body.peaks.length, 400);
+    assert.equal((await s.call("GET", `/api/links/${id}/video/wave`)).body.peaks.length, 400);
+    assert.equal((await s.call("GET", "/api/links/nada/video/wave")).status, 404);
     assert.equal((await s.call("GET", "/api/links/nada/video/page")).status, 404);
   } finally { await page.close(); await s.stop(); }
 });

@@ -86,6 +86,7 @@ The manifest declares what Links takes (a web address: to save the page, or to d
 - Player bar with play/pause, skip, speed and resume position; an ordered "listen later" queue; voice chosen by the link's language or on the Listen page. See [docs/ESCUCHAR.md](docs/ESCUCHAR.md).
 
 ### Sentidos
+- Under the player of a saved video, and on the Sentidos page, the wave of the sound shows where there is voice: press to go there, drag to pick a stretch (arrows, Shift+arrows, Space and Escape work when the wave has the focus).
 - An optional local listening engine (CLAP and AudioSet models on CPU) that describes, finds and matches sounds, measures audio, estimates whether it sounds recorded or synthetic, and draws timelines and contact sheets. When prepared, it can add a soundtrack layer to video digests. Set it up from the Sentidos page or with the `setup` action of `audio_status`. See [docs/SENTIDOS.md](docs/SENTIDOS.md).
 
 ### Faustus copilot and App Dock

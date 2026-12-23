@@ -83,6 +83,7 @@ El manifiesto declara lo que Links recibe (una dirección web: para guardar la p
 - Barra de reproducción con pausa, saltos, velocidad y reanudación de posición; una cola ordenada de «escuchar después»; voz elegida según el idioma del enlace o en la página Escuchar. Véase [docs/ESCUCHAR.md](docs/ESCUCHAR.md).
 
 ### Sentidos
+- Bajo el reproductor de un vídeo guardado, y en la página Sentidos, la onda del sonido enseña dónde hay voz: se pulsa para saltar y se arrastra para elegir un tramo (con la onda enfocada valen las flechas, Mayús+flechas, Espacio y Escape).
 - Motor de escucha local opcional (modelos CLAP y AudioSet en CPU) que describe, busca y compara sonidos, mide audio, estima si suena grabado o sintético y dibuja líneas de tiempo y hojas de contacto. Una vez preparado, puede añadir una capa de banda sonora a los digests de vídeo. Prepáralo desde la página Sentidos o con la acción `setup` de `audio_status`. Véase [docs/SENTIDOS.md](docs/SENTIDOS.md).
 
 ### Copiloto de Faustus y App Dock

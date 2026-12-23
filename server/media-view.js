@@ -152,6 +152,7 @@ export function installMediaViewRoutes(app) {
   };
   app.get("/api/links/:id/listen/wave", wave((req) => listen.listenAudioFile(req.params.id)));
   app.get("/api/media/:id/wave", wave((req) => media.fileOf(req.params.id, req.query.i ?? 0).path));
+  app.get("/api/links/:id/video/wave", wave((req) => { const file = video.getMedia(req.params.id)?.source_path; return file && fs.existsSync(file) ? file : null; }));
   app.get("/api/sentidos/wave", wave(async (req) => (await resolveSource({ path: req.query.path, id: req.query.id })).path));
 
   app.get("/api/media/:id/still", async (req, res, next) => {

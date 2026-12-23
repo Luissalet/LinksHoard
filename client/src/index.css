@@ -70,6 +70,20 @@ mark { background: var(--highlight-bg); color: inherit; border-radius: 2px; }
 .btn-icon { min-height: 30px; padding: 4px 8px; }
 .btn-active { background: var(--nav-active); border-color: var(--nav-active); color: var(--nav-active-ink); }
 
+/* The wave of a sound (components/SoundWave.jsx). */
+.sound-wave { position: relative; min-width: 0; border: 1px solid var(--line); border-radius: 7px; background: var(--paper); cursor: pointer; touch-action: pan-y; user-select: none; }
+.sound-wave:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.sound-wave svg { position: absolute; inset: 0; pointer-events: none; }
+.sound-wave path { fill: none; stroke: var(--placeholder); stroke-width: 2; }
+.sound-wave .sound-wave-heard path { stroke: var(--accent); }
+.sound-wave i { position: absolute; top: 0; bottom: 0; pointer-events: none; }
+.sound-wave-band { background: color-mix(in srgb, var(--muted) 16%, transparent); }
+.sound-wave-picked { background: var(--unread-bg); box-shadow: inset 1px 0 0 var(--accent), inset -1px 0 0 var(--accent); }
+.sound-wave-mark { width: 1px; background: var(--muted); }
+.sound-wave-head { width: 2px; margin-left: -1px; background: var(--accent); }
+.sound-wave-wait { display: block; padding: 0 11px; line-height: 62px; font-size: 12px; }
+.sound-wave-time { position: absolute; top: 2px; transform: translateX(-50%); padding: 0 6px; border: 1px solid var(--line); border-radius: 6px; background: var(--white); color: var(--ink); font-size: 11px; font-variant-numeric: tabular-nums; pointer-events: none; }
+
 .field {
   width: 100%; min-width: 0; padding: 8px 11px; border-radius: 6px; border: 1px solid var(--field-line);
   background: var(--white); color: var(--field-ink); font: inherit; font-size: 13px; line-height: 1.5;

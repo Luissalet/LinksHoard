@@ -47,7 +47,7 @@ function Item({ item, onChange, run, busy }) {
   };
 
   return (
-    <li className="border-b border-[var(--line)] py-3">
+    <li data-hoard-thing={item.link_id ? `hoard://links/link/${item.link_id}` : undefined} data-hoard-type="video" data-hoard-title={item.title || item.url} className="border-b border-[var(--line)] py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">

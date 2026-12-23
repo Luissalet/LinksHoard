@@ -103,7 +103,7 @@ export default function PageChanges({ link, page, reloadPage, reloadLink, notify
       {!made ? <p className="help">{t("Preguntando al Hub…", "Asking the Hub…")}</p> : made.hub === "down" ? <p className="help">{t("El Hub está apagado.", "The Hub is off.")}</p>
         : !items.length ? <p className="help">{t("Nada todavía.", "Nothing yet.")}</p>
         : <ul>{items.map((item) => { const job = jobs[item.uri]; return (
-          <li key={item.uri || item.path || item.title} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] py-2 text-[13px]">
+          <li data-hoard-thing={item.uri || undefined} data-hoard-title={item.title} key={item.uri || item.path || item.title} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] py-2 text-[13px]">
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
               {item.uri ? <FamilyLinks as="span" key={item.uri}><a className="btn-link" href={item.uri}>{item.title}</a></FamilyLinks> : item.title}
               <span className="help block">{[item.app_name, when(item.made_at), item.through && t(`con ${item.through}`, `with ${item.through}`), item.outdated && t("con la copia vieja", "from the old copy"), item.edited && t("retocada después", "edited afterwards")].filter(Boolean).join(" · ")}</span>

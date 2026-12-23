@@ -73,7 +73,7 @@ export default function Collections({ collectionId }) {
     <Page title={collectionsTitle}>
       {form}
       {data.items.length ? <ul className="divide-y divide-[var(--line)]">
-        {data.items.map((item) => <li key={item.id} className="py-2 [overflow-wrap:anywhere]">
+        {data.items.map((item) => <li data-hoard-thing={`hoard://links/collection/${item.id}`} data-hoard-type="text" data-hoard-title={item.name} key={item.id} className="py-2 [overflow-wrap:anywhere]">
           <a className="btn-link font-semibold" href={item.path}>{item.name}</a>
           <span className="help ml-2">{msg(`${item.count} readings`, `${item.count} lecturas`)}</span>
           {item.description && <p className="help mt-1">{item.description}</p>}
@@ -124,7 +124,7 @@ export default function Collections({ collectionId }) {
           <ol className="divide-y divide-[var(--line)]">
             {data.items.map((item, index) => {
               const title = item.title || item.url;
-              return <li key={item.id} className="py-3 [overflow-wrap:anywhere]">
+              return <li data-hoard-thing={`hoard://links/link/${item.id}`} data-hoard-type="page" data-hoard-title={title} key={item.id} className="py-3 [overflow-wrap:anywhere]">
                 <a className="btn-link font-semibold" href={`#/link/${item.id}?${new URLSearchParams({ from: data.path })}`}>{title}</a>
                 {item.excerpt && <p className="help mt-1 line-clamp-2">{item.excerpt}</p>}
                 <div className="mt-1 flex flex-wrap gap-1">

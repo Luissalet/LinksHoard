@@ -239,7 +239,7 @@ export default function Sentidos() {
             {lib.out.indexed?.length ? (
               <ul>
                 {lib.out.indexed.map((h) => (
-                  <li key={`${h.link_id}-${h.ref}`} className="border-b border-[var(--line)] py-2 text-[13px]">
+                  <li data-hoard-thing={`hoard://links/link/${h.link_id}`} data-hoard-type="page" data-hoard-title={h.title || h.link_id} key={`${h.link_id}-${h.ref}`} className="border-b border-[var(--line)] py-2 text-[13px]">
                     <a className="font-semibold hover:underline" href={`#/link/${h.link_id}`}>{h.title || h.link_id}</a>
                     <span className="help"> · {formatDuration(h.start_s)}–{formatDuration(h.end_s)}</span>
                     <div>{h.label}</div>

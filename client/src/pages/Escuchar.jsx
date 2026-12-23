@@ -11,7 +11,7 @@ const VOICES = ["es_ES-davefx-medium", "es_ES-sharvard-medium", "en_US-lessac-me
 function Row({ item, children }) {
   const active = ["queued", "running"].includes(item.status);
   return (
-    <li className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] py-2" data-testid="listen-row" data-id={item.link_id}>
+    <li data-hoard-thing={`hoard://links/link/${item.link_id}`} data-hoard-type="audio" data-hoard-title={item.title || item.url} className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] py-2" data-testid="listen-row" data-id={item.link_id}>
       <a className="min-w-0 flex-1 truncate text-[14px] font-semibold hover:underline" href={`#/link/${item.link_id}`}>{item.title || item.url}</a>
       <span className="flex flex-wrap items-center gap-2 text-[12px]">
         {item.site && <span className="help">{item.site}</span>}

@@ -456,7 +456,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   return (
     <div className="mx-auto max-w-[900px] px-4 py-6 sm:px-8 sm:py-9" onMouseUp={onMouseUp}>
       <a href={returnTo?.startsWith("#/") ? returnTo : "#/bandeja"} className="btn-link text-[13px]">{en ? "← Back" : "← Volver"}</a>
-      <header className="mt-3 mb-5">
+      <header className="mt-3 mb-5" data-hoard-thing={`hoard://links/link/${linkId}`} data-hoard-type="page" data-hoard-title={title} data-hoard-drag="off">
         <h1 ref={heading} tabIndex={-1} className="text-[24px] font-semibold leading-tight sm:text-[28px] [overflow-wrap:anywhere]">{title}</h1>
         {arrival && <p className="sr-only" role="status">{en ? "Opened from the family: " : "Abierto desde la familia: "}{arrival}</p>}
         <p className="help mt-1 text-[13px]">
@@ -633,7 +633,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
         ) : (
           <FamilyLinks as="ul" key={`hl:${highlights.map((h) => `${h.id}\u0001${h.text}`).join("\u0002")}`} className="mt-3 space-y-3">
             {highlights.map((h) => (
-              <li key={h.id} id={`highlight-${h.id}`} tabIndex={-1} className={activeHighlight === h.id ? "panel-white reader-highlight-active" : "panel-white"}
+              <li data-hoard-thing={`hoard://links/highlight/${h.id}`} data-hoard-type="quote" data-hoard-title={(h.text || "").slice(0, 80)} key={h.id} id={`highlight-${h.id}`} tabIndex={-1} className={activeHighlight === h.id ? "panel-white reader-highlight-active" : "panel-white"}
                 aria-current={activeHighlight === h.id ? "true" : undefined}>
                 <p className="text-[14px]"><mark>{h.text}</mark></p>
                 <input

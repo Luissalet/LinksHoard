@@ -49,7 +49,7 @@ export default function Vigia() {
     <Page title="Vigía" description="Feeds, repositorios de GitHub, páginas y listas sin RSS (ofertas, productos, entradas) que se comprueban solos: lo nuevo llega como novedades y, si quieres, como enlaces guardados." actions={<button type="button" className="btn" onClick={() => check(null)} disabled={busy}>Comprobar pendientes</button>}>
       {changed.length > 0 && <Section title={document.documentElement.lang.startsWith("en") ? "Pages that have changed" : "Páginas que han cambiado"} className="mb-4">
         {changed.map((p) => (
-          <div key={p.link_id} className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--line)] py-2" data-testid="changed-page">
+          <div data-hoard-thing={`hoard://links/link/${p.link_id}`} data-hoard-type="page" data-hoard-title={p.title} key={p.link_id} className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--line)] py-2" data-testid="changed-page">
             <div className="min-w-0 flex-1">
               <a className="block truncate font-medium" href={`#/link/${p.link_id}?panel=cambios&from=%23%2Fvigia`}>{p.title}</a>
               {p.first && <div className="help line-clamp-2 [overflow-wrap:anywhere]"><Paragraph p={p.first} /></div>}
@@ -123,7 +123,7 @@ export default function Vigia() {
       <Section title="Novedades" aside={<label className="flex items-center gap-2 text-[12px]"><input type="checkbox" checked={showSeen} onChange={(e) => setShowSeen(e.target.checked)} /> ver también las vistas</label>} className="mt-4">
         {items.length === 0 && <Empty text="Nada nuevo por ahora." />}
         {items.map((it) => (
-          <div key={it.id} className={`flex flex-wrap items-start justify-between gap-2 border-b border-[var(--line)] py-2 ${it.dismissed ? "opacity-60" : ""}`}>
+          <div data-hoard-thing={it.link_id ? `hoard://links/link/${it.link_id}` : undefined} data-hoard-type="page" data-hoard-title={it.title || it.url} key={it.id} className={`flex flex-wrap items-start justify-between gap-2 border-b border-[var(--line)] py-2 ${it.dismissed ? "opacity-60" : ""}`}>
             <div className="min-w-0">
               <div className="truncate font-medium">{it.link_id ? <a href={`#/link/${it.link_id}`}>{it.title || it.url}</a> : (it.url ? <a href={it.url} target="_blank" rel="noreferrer">{it.title || it.url}</a> : it.title)}</div>
               {it.summary && <div className="help text-[12px]" style={{ whiteSpace: "pre-wrap" }}>{it.summary.slice(0, 300)}</div>}

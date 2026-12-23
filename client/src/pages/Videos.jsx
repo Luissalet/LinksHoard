@@ -16,7 +16,7 @@ function Video({ item: v, busy, onText }) {
   const moment = (s) => `#/link/${v.link_id}?t=${Math.round(s)}&from=%23%2Fvideos`;
   const status = v.text.status, read = ["done", "partial"].includes(status);
   return (
-    <li className="border-b border-[var(--line)] py-3" data-testid="video-row">
+    <li data-hoard-thing={`hoard://links/link/${v.link_id}`} data-hoard-type="video" data-hoard-title={v.title} className="border-b border-[var(--line)] py-3" data-testid="video-row">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <a className="min-w-0 flex-1 truncate font-semibold text-[14px] hover:underline" href={page}>{v.title}</a>
         <span className="flex flex-wrap items-center gap-2 text-[12px]">

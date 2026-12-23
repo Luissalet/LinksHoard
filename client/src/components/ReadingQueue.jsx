@@ -31,7 +31,7 @@ export default function ReadingQueue() {
         <button type="button" className="btn-link" onClick={load}>{en ? "Retry" : "Reintentar"}</button>
       </p>}
       <ol className="divide-y divide-[var(--line)]">
-        {items.map((item, index) => <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+        {items.map((item, index) => <li data-hoard-thing={`hoard://links/link/${item.id}`} data-hoard-type="page" data-hoard-title={item.title} key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
           <a className="btn-link min-w-0 text-left font-semibold [overflow-wrap:anywhere]" href={item.path}>{item.title}</a>
           <div className="flex flex-wrap gap-1">
             <button type="button" className="btn btn-sm" aria-label={en ? `Move up: ${item.title}` : `Subir: ${item.title}`}

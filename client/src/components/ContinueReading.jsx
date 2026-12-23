@@ -22,7 +22,7 @@ export default function ContinueReading() {
         <button type="button" className="btn-link" onClick={load}>{en ? "Retry" : "Reintentar"}</button>
       </p>}
       <ul className="divide-y divide-[var(--line)]">
-        {items?.map((item) => <li key={item.id} className="py-2 [overflow-wrap:anywhere]">
+        {items?.map((item) => <li data-hoard-thing={`hoard://links/link/${item.id}`} data-hoard-type="page" data-hoard-title={item.title} key={item.id} className="py-2 [overflow-wrap:anywhere]">
           <a className="btn-link font-semibold" href={item.path}>{item.title}</a>
           <p className="help">
             {item.source

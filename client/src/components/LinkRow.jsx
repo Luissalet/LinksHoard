@@ -13,7 +13,7 @@ export function FetchBadge({ status }) {
 
 export default function LinkRow({ link, selected, onOpen, onToggleRead, onToggleArchive, onToggleFavorite, onSelect, checked, onCheck, previewLabel, onTogglePreview, children }) {
   return (
-    <li className={`link-row ${selected ? "bg-[var(--soft)]" : ""} ${children ? "flex-wrap" : ""}`} data-link-id={link.id} data-link-title={link.title || link.url} data-selected={selected ? "true" : undefined}>
+    <li data-hoard-thing={`hoard://links/link/${link.id}`} data-hoard-type="page" data-hoard-title={link.title || link.url} className={`link-row ${selected ? "bg-[var(--soft)]" : ""} ${children ? "flex-wrap" : ""}`} data-link-id={link.id} data-link-title={link.title || link.url} data-selected={selected ? "true" : undefined}>
       {onCheck && <input className="mt-2 shrink-0" type="checkbox" checked={checked} onChange={(event) => onCheck(link.id, event.target.checked)} aria-label={link.title || link.url} />}
       <button type="button" className="mt-1 shrink-0" aria-label={link.read_at ? "Marcar sin leer" : "Marcar leído"} onClick={() => onToggleRead(link)}>
         <SiteChip site={link.site} />

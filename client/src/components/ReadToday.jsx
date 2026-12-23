@@ -12,7 +12,7 @@ export default function ReadToday({ refreshKey }) {
     <Section title="Para leer hoy" aside={<span className="help text-[12px]">{data.items.length} {data.items.length === 1 ? "enlace" : "enlaces"} guardados hace tiempo</span>} className="mb-5">
       <ul className="divide-y" style={{ borderColor: "var(--line)" }} aria-label="Para leer hoy">
         {data.items.map((l) => (
-          <li key={l.id} className="flex items-start gap-3 py-2.5">
+          <li data-hoard-thing={`hoard://links/link/${l.id}`} data-hoard-type="page" data-hoard-title={l.title || l.url} key={l.id} className="flex items-start gap-3 py-2.5">
             <SiteChip site={l.site} />
             <a href={`#/link/${l.id}`} className="min-w-0 flex-1">
               <span className="block truncate text-[14px] font-semibold">{l.title || l.url}</span>

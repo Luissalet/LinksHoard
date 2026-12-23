@@ -75,7 +75,7 @@ export default function Highlights() {
           <p className="help mb-2" role="status">{cursor + 1}–{cursor + result.items.length} / {result.total}</p>
           <ul className="divide-y divide-[var(--line)]">
             {result.items.map((item) => (
-              <li key={item.id} className="max-w-[70ch] py-3 [overflow-wrap:anywhere]">
+              <li data-hoard-thing={`hoard://links/highlight/${item.id}`} data-hoard-type="quote" data-hoard-title={(item.text || "").slice(0, 80)} key={item.id} className="max-w-[70ch] py-3 [overflow-wrap:anywhere]">
                 <a className="btn-link font-semibold" href={sourcePath(item.id)}>{item.title}</a>
                 <blockquote className="mt-1 whitespace-pre-wrap">{item.text}</blockquote>
                 {editing === item.id ? (

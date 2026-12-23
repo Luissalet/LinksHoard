@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api.js";
+import { formatDuration } from "../format.js";
 
 const STATUS_TEXT = {
   none: "Todavía sin analizar.",
@@ -18,8 +19,14 @@ const TRANSCRIPT_TEXT = {
   pending: "Pendiente.",
 };
 
+const clock = (seconds) => formatDuration(seconds) || "0:00";
+
 /** Transcript with timestamps and the strip of key frames of a saved video link (see server/videoinsight.js). */
-export default function VideoInsight({ linkId, kind, notify, segment }) {
+export default function VideoInsight({ linkId, kind, notify, segment, startAt }) {
+  const [reading, setReading] = useState(null);      // the file to play, its chapters and what it is about
+  const [now, setNow] = useState(0);
+  const player = useRef(null);
+  const begun = useRef(false);
   const [view, setView] = useState(null);
   const [filter, setFilter] = useState("");
   const [path, setPath] = useState("");
@@ -28,13 +35,33 @@ export default function VideoInsight({ linkId, kind, notify, segment }) {
   const [open, setOpen] = useState(false);
   const fileRef = useRef(null);
   const segRefs = useRef({});
+  const [activeSegment, setActiveSegment] = useState(null);
 
   const load = useCallback(async () => {
     try { setView(await api.links.video(linkId)); } catch { /* the page keeps working without it */ }
   }, [linkId]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => { api.links.videoPage(linkId).then(setReading).catch(() => {}); }, [linkId, view?.status]);
+  const seek = useCallback((s, play = true) => {
+    setNow(s);
+    const v = player.current;
+    if (!v) return;
+    v.currentTime = s;
+    if (play) v.play?.().catch(() => {});
+  }, []);
+  // #/link/<id>?t=<seconds> shows that moment, once, without starting to sound.
+  useEffect(() => {
+    if (begun.current || startAt == null || startAt === "" || !reading || !view?.transcript) return;
+    const s = Number(startAt);
+    if (!Number.isFinite(s)) return;
+    begun.current = true;
+    seek(s, false);
+    const all = view.transcript.segments || [];
+    const at = [...all].reverse().find((x) => x.start_s <= s + 0.05) || all[0];
+    if (at) { setOpen(true); setActiveSegment(at.index); }
+    else document.getElementById("video-insight")?.scrollIntoView({ block: "start" });
+  }, [startAt, reading, view, seek]);
   // #/link/<id>?segment=<n> (a transcript passage of the memory): open the transcript on that segment, once.
-  const [activeSegment, setActiveSegment] = useState(null);
   const segmentShown = useRef(false);
   useEffect(() => {
     const index = Number(segment);
@@ -71,13 +98,14 @@ export default function VideoInsight({ linkId, kind, notify, segment }) {
   const shown = needle ? segments.filter((s) => s.text.toLowerCase().includes(needle)) : segments;
   const goTo = (frame) => {
     setActive(frame.index);
+    seek(frame.t_s);
     const near = segments.find((s) => s.end_s >= frame.t_s) || segments[segments.length - 1];
     if (near) segRefs.current[near.index]?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   };
   const running = ["queued", "running"].includes(view.status);
 
   return (
-    <section className="mt-8 border-t pt-6" style={{ borderColor: "var(--line)" }} data-testid="video-insight">
+    <section className="mt-8 border-t pt-6" style={{ borderColor: "var(--line)" }} id="video-insight" data-testid="video-insight">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[16px] font-semibold">Vídeo: transcripción y fotogramas</h2>
         <span className="flex items-center gap-2">
@@ -101,6 +129,17 @@ export default function VideoInsight({ linkId, kind, notify, segment }) {
           <button type="button" className="btn btn-sm" disabled={busy} onClick={() => analyze({ download: true })} title="Descarga el vídeo con el descargador de la app y lo analiza">Descargar y analizar</button>
         </div>
       )}
+
+      {reading?.play && <video ref={player} className="mt-3 max-h-[420px] w-full rounded-md bg-black" controls playsInline preload="metadata" src={reading.play} poster={frames[0]?.url}
+        onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} onLoadedMetadata={(e) => { if (now > 0) e.currentTarget.currentTime = now; }} />}
+      {reading?.about && <p className="mt-3 text-[14px]">{reading.about}</p>}
+      {reading?.points?.length > 0 && <ul className="mt-2 list-disc pl-5 text-[13px]">{reading.points.map((p) => <li key={p}>{p}</li>)}</ul>}
+      {reading?.chapters?.length > 0 && <ol className="mt-3" aria-label="Capítulos">
+        {reading.chapters.map((c) => <li key={c.at} className="flex gap-3 text-[13px]">
+          <button type="button" className="btn-link w-[52px] shrink-0 text-right tabular-nums" onClick={() => seek(c.at)}>{clock(c.at)}</button>
+          <span className={now > 0 && now >= c.at && now < c.to ? "font-semibold" : ""}>{c.title}</span>
+        </li>)}
+      </ol>}
 
       {frames.length > 0 && (
         <div className="mt-4 flex gap-2 overflow-x-auto pb-2" data-testid="frame-strip">
@@ -127,9 +166,10 @@ export default function VideoInsight({ linkId, kind, notify, segment }) {
           {open && (
             <ol className="mt-3 max-h-[420px] space-y-1 overflow-y-auto" data-testid="transcript">
               {shown.map((s) => (
-                <li key={s.index} ref={(el) => { segRefs.current[s.index] = el; }} className={activeSegment === s.index ? "flex gap-3 text-[14px] reader-paragraph-active" : "flex gap-3 text-[14px]"}
+                <li key={s.index} ref={(el) => { segRefs.current[s.index] = el; }} className={activeSegment === s.index || (now > 0 && now >= s.start_s && now < s.end_s) ? "flex gap-3 text-[14px] reader-paragraph-active" : "flex gap-3 text-[14px]"}
                   aria-current={activeSegment === s.index ? "true" : undefined} data-segment={s.index}>
-                  <span className="help w-[52px] shrink-0 text-right tabular-nums">{s.time}</span>
+                  {reading?.play ? <button type="button" className="btn-link w-[52px] shrink-0 text-right tabular-nums" onClick={() => seek(s.start_s)}>{s.time}</button>
+                    : <span className="help w-[52px] shrink-0 text-right tabular-nums">{s.time}</span>}
                   <span>{s.text}</span>
                 </li>
               ))}

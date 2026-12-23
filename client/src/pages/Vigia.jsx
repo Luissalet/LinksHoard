@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { Page, Section, Field, Empty, useAction } from "../components/ui.jsx";
+import { Paragraph } from "../components/PageChanges.jsx";
 import { useCopilotRefresh } from "../useCopilotRefresh.js";
 
 const KIND_LABEL = { feed: "Feed", github: "GitHub", page: "Página", list: "Lista" };
@@ -11,6 +12,7 @@ export default function Vigia() {
   const { notify, refresh } = useApp();
   const [data, setData] = useState(null);
   const [items, setItems] = useState([]);
+  const [changed, setChanged] = useState([]);
   const [showSeen, setShowSeen] = useState(false);
   const [form, setForm] = useState({ url: "", kind: "auto", every_min: 60, tags: "", auto_save: true, github: "releases", selector: "", pages: 3 });
   const [preview, setPreview] = useState(null);
@@ -23,8 +25,8 @@ export default function Vigia() {
 
   const load = useCallback(async () => {
     try {
-      const [w, it] = await Promise.all([api.watches.list(), api.watches.items({ unread: showSeen ? "0" : "1", limit: 100 })]);
-      setData(w); setItems(it.items);
+      const [w, it, pages] = await Promise.all([api.watches.list(), api.watches.items({ unread: showSeen ? "0" : "1", limit: 100 }), api.changedPages()]);
+      setData(w); setItems(it.items); setChanged(pages.pages);
     } catch (e) { notify(e.message); }
   }, [showSeen, notify]);
   useEffect(() => { load(); }, [load]);
@@ -40,10 +42,26 @@ export default function Vigia() {
   const check = async (id) => { const out = await run(() => (id ? api.watches.check(id) : api.watches.checkDue()), "Comprobado."); if (out) { load(); refresh(); } };
   const toggle = async (w) => { await run(() => api.watches.update(w.id, { enabled: !w.enabled })); load(); };
   const remove = async (w) => { if (!confirm(`¿Dejar de seguir «${w.name || w.url}»? Sus enlaces guardados se quedan.`)) return; await run(() => api.watches.remove(w.id), "Vigilancia quitada."); load(); };
+  const keep = async (p) => { if (await run(() => api.links.changePage(p.link_id, { action: "keep" }), "Te quedas con tu copia.")) load(); };
   const dismiss = async (item) => { await run(() => api.watches.dismiss(item.id, !item.dismissed)); load(); };
 
   return (
     <Page title="Vigía" description="Feeds, repositorios de GitHub, páginas y listas sin RSS (ofertas, productos, entradas) que se comprueban solos: lo nuevo llega como novedades y, si quieres, como enlaces guardados." actions={<button type="button" className="btn" onClick={() => check(null)} disabled={busy}>Comprobar pendientes</button>}>
+      {changed.length > 0 && <Section title={document.documentElement.lang.startsWith("en") ? "Pages that have changed" : "Páginas que han cambiado"} className="mb-4">
+        {changed.map((p) => (
+          <div key={p.link_id} className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--line)] py-2" data-testid="changed-page">
+            <div className="min-w-0 flex-1">
+              <a className="block truncate font-medium" href={`#/link/${p.link_id}?panel=cambios&from=%23%2Fvigia`}>{p.title}</a>
+              {p.first && <div className="help line-clamp-2 [overflow-wrap:anywhere]"><Paragraph p={p.first} /></div>}
+              <div className="help text-[11px]">{when(p.at)} · {p.changes === 1 ? "1 cambio" : `${p.changes} cambios`}{p.highlights_lost ? ` · ${p.highlights_lost === 1 ? "se pierde un subrayado" : `se pierden ${p.highlights_lost} subrayados`}` : ""}</div>
+            </div>
+            <span className="flex gap-1">
+              <a className="btn btn-sm" href={`#/link/${p.link_id}?panel=cambios&from=%23%2Fvigia`}>Ver qué ha cambiado</a>
+              <button type="button" className="btn btn-sm" disabled={busy} onClick={() => keep(p)}>Quedarme con la mía</button>
+            </span>
+          </div>
+        ))}
+      </Section>}
       <Section title="Seguir algo nuevo">
         <form onSubmit={add} className="grid gap-3 md:grid-cols-[2fr_1fr_1fr_1fr] md:items-end">
           <Field label="URL" help="Un feed RSS/Atom, un repositorio de GitHub o cualquier página (se detecta solo).">

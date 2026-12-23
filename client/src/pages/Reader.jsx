@@ -8,6 +8,7 @@ import ArticleQuestions from "../components/ArticleQuestions.jsx";
 import FamilyRelated from "../components/FamilyRelated.jsx";
 import CollectionPicker from "../components/CollectionPicker.jsx";
 import FindInReading from "../components/FindInReading.jsx";
+import PageChanges from "../components/PageChanges.jsx";
 import LinkedReadingReferences from "../components/LinkedReadingReferences.jsx";
 import FamilyReadingOrigins from "../components/FamilyReadingOrigins.jsx";
 import ReadingDeliveries from "../components/ReadingDeliveries.jsx";
@@ -85,7 +86,7 @@ function HighlightPopover({ rect, onSave, onClose, onPassage, onReadingPoint, en
   );
 }
 
-export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment, fromFamily, returnTo, translationLang }) {
+export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, highlightId, segment, fromFamily, returnTo, translationLang, openPanel, startAt }) {
   const { notify, refresh: refreshApp } = useApp();
   const [link, setLink] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -100,6 +101,15 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   const [passages, setPassages] = useState(null);
   const [passagesFailed, setPassagesFailed] = useState(false);
   const [passageBusy, setPassageBusy] = useState(false);
+
+  // The saved copy against what the page says now.
+  const [changesOpen, setChangesOpen] = useState(openPanel === "cambios");
+  const [changesDiff, setChangesDiff] = useState(openPanel === "cambios");
+  const [page, setPage] = useState(null);
+  const loadPage = useCallback(() => api.links.page(linkId).then(setPage).catch(() => {}), [linkId]);
+  useEffect(() => { loadPage(); }, [loadPage]);
+  useCopilotRefresh(loadPage);
+  useEffect(() => { if (openPanel === "cambios") { setChangesOpen(true); setChangesDiff(true); } }, [openPanel]);
 
   const getPassages = useCallback(async () => {
     setPassagesFailed(false);
@@ -495,6 +505,9 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           {link.content_text && <button type="button" className="btn btn-sm" aria-expanded={findOpen} onClick={() => setFindOpen(!findOpen)}>
             {en ? "Find in text" : "Buscar en el texto"}
           </button>}
+          {link.content_text && <button type="button" className="btn btn-sm" aria-expanded={changesOpen} aria-controls="reading-changes" onClick={() => { setChangesDiff(false); setChangesOpen(!changesOpen); }}>
+            {en ? "Saved copy" : "Copia guardada"}
+          </button>}
           <button type="button" className="btn btn-sm" aria-expanded={collectionsOpen} onClick={() => setCollectionsOpen(!collectionsOpen)}>
             {en ? "Add to collection" : "Añadir a colección"}
           </button>
@@ -520,6 +533,12 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
           {en ? "Clear reading place" : "Quitar punto de lectura"}
         </button>}
       </div>}
+
+      {page?.waiting && !page.waiting.declined && !changesOpen && <div className="panel mb-5 flex flex-wrap items-center justify-between gap-2" role="status" style={{ background: "var(--warn-bg)", color: "var(--warn-ink)" }}>
+        <span>{en ? "The page says something else than your saved copy." : "La página dice otra cosa que tu copia guardada."}</span>
+        <button type="button" className="btn btn-sm" onClick={() => { setChangesDiff(true); setChangesOpen(true); }}>{en ? "See what changed" : "Ver qué ha cambiado"}</button>
+      </div>}
+      {changesOpen && <PageChanges link={link} page={page} reloadPage={loadPage} reloadLink={load} notify={notify} openDiff={changesDiff} />}
 
       {passagesOpen && <section id="reading-passages" className="panel mb-5" aria-labelledby="reading-passages-title">
         <h2 id="reading-passages-title" className="mb-2 text-base font-semibold">{en ? "Selected passages" : "Pasajes seleccionados"}</h2>
@@ -587,7 +606,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
         <p className="help">No se pudo extraer texto legible de esta página. Ábrela en el sitio original.</p>
       ) : null}
 
-      <VideoInsight linkId={linkId} kind={link.kind} notify={notify} segment={segment} />
+      <VideoInsight linkId={linkId} kind={link.kind} notify={notify} segment={segment} startAt={startAt} />
       <VideoDigest linkId={linkId} kind={link.kind} notify={notify} />
 
       <HighlightPopover rect={selection?.rect} onSave={saveHighlight} onClose={() => setSelection(null)} en={en}

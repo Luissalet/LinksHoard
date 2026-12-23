@@ -67,6 +67,13 @@ export const api = {
     archive: (id, archived = true) => request("POST", `/api/links/${id}/archive`, { archived }),
     favorite: (id, favorite = true) => request("POST", `/api/links/${id}/favorite`, { favorite }),
     refetch: (id) => request("POST", `/api/links/${id}/refetch`),
+    page: (id) => request("GET", `/api/links/${id}/page`),
+    changes: (id, version) => request("GET", `/api/links/${id}/changes${qs({ version })}`),
+    look: (id) => request("POST", `/api/links/${id}/look`),
+    changePage: (id, data) => request("POST", `/api/links/${id}/page`, data),
+    made: (id) => request("GET", `/api/links/${id}/made`),
+    redo: (id, uri) => request("POST", `/api/links/${id}/redo`, { uri }),
+    videoPage: (id) => request("GET", `/api/links/${id}/video/page`),
     video: (id) => request("GET", `/api/links/${id}/video`),
     analyzeVideo: (id, data = {}) => request("POST", `/api/links/${id}/video/analyze`, data),
     uploadVideo: async (id, file) => {
@@ -111,6 +118,8 @@ export const api = {
     queueRemove: (id) => request("DELETE", `/api/listen/queue/${id}`),
     queueClear: () => request("DELETE", "/api/listen/queue"),
   },
+  changedPages: () => request("GET", "/api/pages/changed"),
+  videos: () => request("GET", "/api/videos"),
   videoSearch: (q) => request("GET", `/api/video/search${qs({ q })}`),
   videoDigest: {
     start: (data) => request("POST", "/api/video-digests", data),

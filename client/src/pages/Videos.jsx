@@ -8,7 +8,42 @@ import { LoginButton } from "../components/SiteLogin.jsx";
 
 const CHIP = { done: "chip chip-ok", partial: "chip chip-warn", failed: "chip chip-danger", queued: "chip", running: "chip chip-accent" };
 
-/** Video digests: paste a link (a tweet with a video, YouTube, a reel) and get a text dossier an assistant can read cheaply. */
+const underWay = (v) => v.working || ["queued", "running"].includes(v.text.status);
+
+/** One video of the library: what it is about, pictures along its time and its chapters; each opens at its moment. */
+function Video({ item: v, busy, onText }) {
+  const page = `#/link/${v.link_id}?from=%23%2Fvideos`;
+  const moment = (s) => `#/link/${v.link_id}?t=${Math.round(s)}&from=%23%2Fvideos`;
+  const status = v.text.status, read = ["done", "partial"].includes(status);
+  return (
+    <li className="border-b border-[var(--line)] py-3" data-testid="video-row">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <a className="min-w-0 flex-1 truncate font-semibold text-[14px] hover:underline" href={page}>{v.title}</a>
+        <span className="flex flex-wrap items-center gap-2 text-[12px]">
+          {v.site && <span className="help">{v.site}</span>}
+          {v.seconds ? <span className="help">{formatDuration(v.seconds)}</span> : null}
+          {v.photos ? <span className="help">{v.photos} fotos</span> : null}
+          {v.tokens ? <span className="chip">≈ {v.tokens} tokens</span> : null}
+          {status !== "none" ? <span className={CHIP[status] || "chip"}>{status === "running" && v.text.stage ? `Procesando · ${v.text.stage}` : (DIGEST_STATUS[status] || status).replace(/\.$/, "")}</span>
+            : v.heard.words > 0 ? <span className="chip">Transcrito · {v.heard.words} palabras</span> : <span className="chip">Sin pasar a texto</span>}
+        </span>
+      </div>
+      {v.about && <p className="help mt-1 line-clamp-2">{v.about}</p>}
+      {v.strip.length > 0 && <div className="mt-2 flex gap-1 overflow-x-auto pb-1">
+        {v.strip.map((f) => <a key={f.url} className="shrink-0" href={v.photos ? page : moment(f.at)} aria-label={v.photos ? `Abrir ${v.title}` : `Abrir en ${formatDuration(f.at) || "0:00"}`}>
+          <img src={f.url} alt="" loading="lazy" style={{ height: 56, width: "auto", borderRadius: 6, display: "block" }} /></a>)}
+      </div>}
+      {v.chapters.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{v.chapters.map((c) => <a key={c.at} className="chip" href={moment(c.at)}>{formatDuration(c.at) || "0:00"} {c.title}</a>)}</div>}
+      {status === "failed" && v.text.error && <p className="mt-1 text-[12px]" style={{ color: "var(--danger-ink)" }}>{v.text.error}</p>}
+      {!underWay(v) && !read && <div className="mt-2 flex flex-wrap items-center gap-2">
+        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => onText(v)}>{status === "failed" ? "Reintentar" : "Pasar a texto"}</button>
+        {status === "failed" && v.text.login && <LoginButton login={v.text.login} onSaved={() => onText(v)} />}
+      </div>}
+    </li>
+  );
+}
+
+/** Every video of the library, and the box that turns one more into text. */
 export default function Videos() {
   const { notify } = useApp();
   const [run, busy] = useAction(notify);
@@ -16,9 +51,16 @@ export default function Videos() {
   const [focus, setFocus] = useState("");
   const [items, setItems] = useState(null);
 
-  const load = useCallback(async () => { try { setItems((await api.videoDigest.list()).digests); } catch { setItems([]); } }, []);
+  // Every video of the library, also those nobody has turned into text; what a digest costs comes from the digest list.
+  const load = useCallback(async () => {
+    try {
+      const [all, digests] = await Promise.all([api.videos(), api.videoDigest.list().catch(() => ({ digests: [] }))]);
+      const tokens = new Map(digests.digests.map((d) => [d.link_id, d.tokens]));
+      setItems(all.videos.map((v) => ({ ...v, tokens: tokens.get(v.link_id) })));
+    } catch { setItems([]); }
+  }, []);
   useEffect(() => { load(); }, [load]);
-  const active = (items || []).some((d) => ["queued", "running"].includes(d.status));
+  const active = (items || []).some(underWay);
   useEffect(() => {
     if (!active) return undefined;
     const t = setInterval(load, 3000);
@@ -31,6 +73,7 @@ export default function Videos() {
     if (out) { setUrl(""); setFocus(""); load(); }
   };
 
+  const text = (v) => run(() => api.videoDigest.run(v.link_id, {}), "En marcha.").then(load);
   return (
     <Page title="Vídeos" description="Digiere un vídeo (un tweet con vídeo, YouTube, un reel…) en texto por capas: ficha y resumen, índice por capítulos, texto en pantalla y transcripción literal. Todo se procesa en este equipo; un asistente lo lee por MCP (video_digest) gastando una fracción de lo que costaría ver los fotogramas.">
       <Section title="Digerir un vídeo">
@@ -40,24 +83,10 @@ export default function Videos() {
           <button type="submit" className="btn btn-primary" disabled={busy || !url.trim()}>Digerir</button>
         </form>
       </Section>
-      <Section title="Digests" className="mt-6">
-        {items === null ? <p className="help">Cargando…</p> : items.length === 0 ? <Empty text="Todavía no has digerido ningún vídeo." /> : (
+      <Section title="Vídeos de la biblioteca" className="mt-6">
+        {items === null ? <p className="help">Cargando…</p> : items.length === 0 ? <Empty text="Ningún vídeo todavía." /> : (
           <ul data-testid="digest-list">
-            {items.map((d) => (
-              <li key={d.link_id} className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] py-2">
-                <a className="min-w-0 flex-1 truncate font-semibold text-[14px] hover:underline" href={`#/link/${d.link_id}`}>{d.title || d.url}</a>
-                <span className="flex flex-wrap items-center gap-2 text-[12px]">
-                  {d.duration_s ? <span className="help">{formatDuration(d.duration_s)}</span> : null}
-                  {d.photos ? <span className="help">{d.photos} fotos</span> : null}
-                  {d.tokens ? <span className="chip">≈ {d.tokens} tokens</span> : null}
-                  <span className={CHIP[d.status] || "chip"} title={d.detail || ""}>{d.status === "running" && d.stage ? `Procesando · ${d.stage}` : (DIGEST_STATUS[d.status] || d.status).replace(/\.$/, "")}</span>
-                </span>
-                {d.status === "failed" && d.error && <p className="w-full text-[12px]" style={{ color: "var(--danger-ink)" }}>{d.error}</p>}
-                {d.status === "failed" && d.login && (
-                  <LoginButton className="w-full" login={d.login} onSaved={() => run(() => api.videoDigest.run(d.link_id, {}), "Digest en marcha de nuevo con la sesión guardada.").then(load)} />
-                )}
-              </li>
-            ))}
+            {items.map((v) => <Video key={v.link_id} item={v} busy={busy} onText={text} />)}
           </ul>
         )}
       </Section>

@@ -30,6 +30,16 @@ function startOfDay(d) {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 }
 
+/** The day something was saved, to head the list with: Hoy, Ayer, or the whole date. */
+export function dayName(iso, en = false) {
+  const start = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const date = new Date(iso), days = Math.round((start(new Date()) - start(date)) / 86400000);
+  if (days === 0) return en ? "Today" : "Hoy";
+  if (days === 1) return en ? "Yesterday" : "Ayer";
+  const text = date.toLocaleDateString(en ? "en-GB" : "es-ES", { weekday: "long", day: "numeric", month: "long", ...(date.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}) });
+  return text[0].toUpperCase() + text.slice(1);
+}
+
 export function readingTime(wordCount) {
   if (!wordCount) return "";
   const minutes = Math.max(1, Math.round(wordCount / 200));

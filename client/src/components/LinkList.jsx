@@ -3,7 +3,8 @@ import { api } from "../api.js";
 import { useApp } from "../App.jsx";
 import { Page, Empty, useAction } from "./ui.jsx";
 import SaveBox from "./SaveBox.jsx";
-import LinkRow from "./LinkRow.jsx";
+import LinkRow, { LinkCard } from "./LinkRow.jsx";
+import { dayName } from "../format.js";
 import LinkPreview from "./LinkPreview.jsx";
 import SavedSearches from "./SavedSearches.jsx";
 import BatchActions from "./BatchActions.jsx";
@@ -55,6 +56,8 @@ export default function LinkList({ title, description, state, showSave = false, 
   });
   const [run] = useAction(notify);
   const listRef = useRef(null);
+  const [look, setLook] = useState(() => localStorage.getItem("links.view") || "list");   // list, days or board
+  const changeLook = (value) => { setLook(value); setPreviewId(null); localStorage.setItem("links.view", value); };
 
   const load = useCallback(async () => {
     const id = ++requestId.current;
@@ -125,6 +128,30 @@ export default function LinkList({ title, description, state, showSave = false, 
     return () => window.removeEventListener("keydown", onKey);
   }, [items, selectedId, open, toggleArchive, toggleRead]);
 
+  const row = (link) => (
+    <LinkRow
+      key={link.id}
+      link={link}
+      selected={link.id === selectedId}
+      onOpen={open}
+      onSelect={setSelectedId}
+      checked={batch?.has(link.id) || false} onCheck={batch ? checkLink : null}
+      onToggleRead={toggleRead}
+      onToggleArchive={toggleArchive}
+      onToggleFavorite={toggleFavorite}
+      previewLabel={en ? "Preview" : "Vista previa"}
+      onTogglePreview={() => setPreviewId((id) => id === link.id ? null : link.id)}
+    >
+      {previewId === link.id && <LinkPreview key={link.fetch_status} id={link.id} en={en}
+        notify={notify} onOpen={() => open(link)} />}
+    </LinkRow>
+  );
+  const days = [];
+  if (look === "days") for (const link of items || []) {
+    const day = dayName(link.saved_at, en);
+    if (days.at(-1)?.[0] === day) days.at(-1)[1].push(link); else days.push([day, [link]]);
+  }
+
   return (
     <Page
       title={title}
@@ -150,11 +177,18 @@ export default function LinkList({ title, description, state, showSave = false, 
           <a href="#/todo" className="btn-link">Quitar filtro</a>
         </div>
       )}
-      {!!items?.length && <BatchActions
-        state={state} selected={batch} visible={items}
-        onStart={() => setBatch(new Set())} onCancel={() => setBatch(null)}
-        onAll={() => setBatch(new Set(items.map((link) => link.id)))}
-        onApplied={() => { setBatch(null); load(); refresh(); }} />}
+      {!!items?.length && <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className={batch ? "w-full" : ""}><BatchActions
+          state={state} selected={batch} visible={items}
+          onStart={() => setBatch(new Set())} onCancel={() => setBatch(null)}
+          onAll={() => setBatch(new Set(items.map((link) => link.id)))}
+          onApplied={() => { setBatch(null); load(); refresh(); }} /></div>
+        <div className="flex gap-1" role="group" aria-label={en ? "View" : "Vista"}>
+          {[["list", en ? "List" : "Lista"], ["days", en ? "By day" : "Por días"], ["board", en ? "Board" : "Tablero"]].map(([id, label]) => (
+            <button key={id} type="button" className={`btn btn-sm ${look === id ? "btn-active" : ""}`} aria-pressed={look === id} onClick={() => changeLook(id)}>{label}</button>
+          ))}
+        </div>
+      </div>}
       {failure ? (
         <div className="help my-3 flex flex-wrap items-center gap-2" role="alert">
           {en ? "Could not load links." : "No se han podido cargar los enlaces."}
@@ -165,26 +199,16 @@ export default function LinkList({ title, description, state, showSave = false, 
       ) : items.length === 0 ? (
         <Empty text={q || tagParam || site ? "No hay enlaces que coincidan con el filtro." : "Todavía no has guardado nada aquí. Pega una URL arriba para empezar."} />
       ) : (
-        <ul ref={listRef} className="divide-y" style={{ borderColor: "var(--line)" }}>
-          {items.map((link) => (
-            <LinkRow
-              key={link.id}
-              link={link}
-              selected={link.id === selectedId}
-              onOpen={open}
-              onSelect={setSelectedId}
-              checked={batch?.has(link.id) || false} onCheck={batch ? checkLink : null}
-              onToggleRead={toggleRead}
-              onToggleArchive={toggleArchive}
-              onToggleFavorite={toggleFavorite}
-              previewLabel={en ? "Preview" : "Vista previa"}
-              onTogglePreview={() => setPreviewId((id) => id === link.id ? null : link.id)}
-            >
-              {previewId === link.id && <LinkPreview key={link.fetch_status} id={link.id} en={en}
-                notify={notify} onOpen={() => open(link)} />}
-            </LinkRow>
-          ))}
-        </ul>
+        look === "board" ? <ul ref={listRef} className="link-board">{items.map((link) => (
+          <LinkCard key={link.id} link={link} selected={link.id === selectedId} onOpen={open} onSelect={setSelectedId}
+            checked={batch?.has(link.id) || false} onCheck={batch ? checkLink : null}
+            onToggleArchive={toggleArchive} onToggleFavorite={toggleFavorite} />
+        ))}</ul>
+        : look === "days" ? days.map(([day, links]) => <section key={day + links[0].id} className="mb-5">
+          <h2 className="mb-1 text-[14px] font-semibold">{day}</h2>
+          <ul className="divide-y" style={{ borderColor: "var(--line)" }}>{links.map(row)}</ul>
+        </section>)
+        : <ul ref={listRef} className="divide-y" style={{ borderColor: "var(--line)" }}>{items.map(row)}</ul>
       )}
       {!failure && result && (cursor > 0 || result.nextCursor !== null) && (
         <nav className="mt-4 flex flex-wrap items-center gap-2" aria-label={en ? "Library pages" : "Páginas de la biblioteca"}>

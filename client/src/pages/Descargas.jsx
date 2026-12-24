@@ -5,6 +5,7 @@ import { Page, Section, Field, Empty, useAction } from "../components/ui.jsx";
 import { formatBytes, formatDate, formatDuration } from "../format.js";
 import { useCopilotRefresh } from "../useCopilotRefresh.js";
 import { LoginButton } from "../components/SiteLogin.jsx";
+import SoundWave from "../components/SoundWave.jsx";
 
 const STATUS = {
   queued: { label: "En cola", chip: "chip" },
@@ -17,12 +18,21 @@ const STATUS = {
 const ACTIVE = ["queued", "downloading", "processing"];
 const HOW = { env: "variable de entorno", path: "PATH", sibling: "carpeta de Writers Hoard", "python-module": "módulo de Python", imageio: "imageio-ffmpeg" };
 
+function Audio({ src, wave }) {
+  const [now, setNow] = useState(0);
+  const player = useRef(null);
+  return <>
+    <audio ref={player} className="mt-2 w-full" controls preload="metadata" src={src} onTimeUpdate={(e) => setNow(e.currentTarget.currentTime)} />
+    <SoundWave src={wave} at={now} onSeek={(s) => { setNow(s); player.current.currentTime = s; }} />
+  </>;
+}
+
 function Player({ item, index }) {
   const file = item.files[index];
   if (!file) return null;
   const src = api.media.fileUrl(item.id, index);
   if (file.kind === "video") return <video className="mt-2 max-h-[420px] w-full rounded-md bg-black" controls preload="metadata" src={src} />;
-  if (file.kind === "audio") return <audio className="mt-2 w-full" controls preload="metadata" src={src} />;
+  if (file.kind === "audio") return <Audio src={src} wave={`/api/media/${item.id}/wave?i=${index}`} />;
   if (file.kind === "image") return <img className="mt-2 max-h-[420px] rounded-md" src={src} alt={file.name} loading="lazy" />;
   return <a className="btn-link mt-2 inline-block text-[13px]" href={`${src}&download=1`}>Descargar {file.name}</a>;
 }
@@ -30,6 +40,7 @@ function Player({ item, index }) {
 function Item({ item, onChange, run, busy }) {
   const [open, setOpen] = useState(false);
   const [index, setIndex] = useState(0);
+  const [blind, setBlind] = useState(false);      // there is no picture of it to show
   const active = ACTIVE.includes(item.status);
   const st = STATUS[item.status] || STATUS.queued;
   const indeterminate = item.status === "queued" || (item.kind === "image" && item.status === "downloading") || (item.status === "downloading" && !item.progress);
@@ -49,6 +60,7 @@ function Item({ item, onChange, run, busy }) {
   return (
     <li data-hoard-thing={item.link_id ? `hoard://links/link/${item.link_id}` : undefined} data-hoard-type="video" data-hoard-title={item.title || item.url} className="border-b border-[var(--line)] py-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
+        {item.status === "done" && item.files[0] && ["video", "image"].includes(item.files[0].kind) && !blind && <img className="media-still" src={`/api/media/${item.id}/still`} alt="" loading="lazy" onError={() => setBlind(true)} />}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
             <span className="chip">{item.platform}</span>

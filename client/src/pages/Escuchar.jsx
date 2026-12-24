@@ -4,12 +4,14 @@ import { useApp } from "../App.jsx";
 import { Page, Section, Field, Empty, useAction } from "../components/ui.jsx";
 import { useListen } from "../listen.jsx";
 import { formatBytes } from "../format.js";
+import SoundWave from "../components/SoundWave.jsx";
 
 const STATUS = { queued: "En cola", running: "Generando", failed: "Falló", none: "Sin audio" };
 const VOICES = ["es_ES-davefx-medium", "es_ES-sharvard-medium", "en_US-lessac-medium", "en_US-amy-medium", "en_GB-alba-medium"];
 
 function Row({ item, children }) {
-  const active = ["queued", "running"].includes(item.status);
+  const player = useListen();
+  const active = ["queued", "running"].includes(item.status), here = player.current?.link_id === item.link_id;
   return (
     <li data-hoard-thing={`hoard://links/link/${item.link_id}`} data-hoard-type="audio" data-hoard-title={item.title || item.url} className="flex flex-wrap items-center gap-2 border-b border-[var(--line)] py-2" data-testid="listen-row" data-id={item.link_id}>
       <a className="min-w-0 flex-1 truncate text-[14px] font-semibold hover:underline" href={`#/link/${item.link_id}`}>{item.title || item.url}</a>
@@ -20,6 +22,8 @@ function Row({ item, children }) {
           : <span className={item.status === "failed" ? "chip chip-danger" : "chip chip-accent"} title={item.error || item.detail || ""}>{STATUS[item.status] || item.status}{active ? ` · ${Math.round((item.progress || 0) * 100)} %` : ""}</span>}
       </span>
       <span className="flex items-center gap-1">{children}</span>
+      {item.status === "done" && <div className="w-full"><SoundWave src={`/api/links/${item.link_id}/listen/wave`} height={36} at={here ? player.time : item.finished ? item.duration_s || 0 : item.position_s || 0}
+        onSeek={(s) => { if (here) player.seek(s); else player.play(item.link_id).then(() => setTimeout(() => player.seek(s), 400)); }} /></div>}
       {item.status === "failed" && item.error && <p className="w-full text-[12px]" style={{ color: "var(--danger-ink)" }}>{item.error}</p>}
     </li>
   );

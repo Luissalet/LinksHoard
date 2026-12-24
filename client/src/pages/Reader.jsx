@@ -17,6 +17,7 @@ import ReaderStatus from "../components/ReaderStatus.jsx";
 import FamilyLinks, { hasFamilyUri } from "../components/FamilyLinks.jsx";
 import ListenPanel from "../components/ListenPanel.jsx";
 import FoldView, { FOLD_LEVELS } from "../components/FoldView.jsx";
+import { findMarks, slices } from "../marks.js";
 import { formatDate, isMediaUrl, kindLabel, readingTime } from "../format.js";
 import { useCopilotRefresh } from "../useCopilotRefresh.js";
 import { COPILOT_CONTEXT } from "../hoard-copilot.js";
@@ -119,6 +120,7 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
   useEffect(() => { getPassages(); }, [getPassages]);
   const heading = useRef(null);
   const [highlights, setHighlights] = useState([]);
+  const marks = React.useMemo(() => (link?.content_text ? findMarks(link.content_text, highlights) : []), [link?.content_text, highlights]);
   const [fontIdx, setFontIdx] = useState(1);
   const [tagInput, setTagInput] = useState("");
   const [notes, setNotes] = useState("");
@@ -302,6 +304,13 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
     }
     const next = `#/link/${linkId}?${params}`;
     if (window.location.hash !== next) window.location.hash = next;
+  };
+
+  // A highlight in the text is the way to its note, below.
+  const showHighlight = (id) => {
+    if (window.getSelection()?.toString()) return;
+    setActiveHighlight(id);
+    document.getElementById(`highlight-${id}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
   };
 
   const saveHighlight = async () => {
@@ -587,10 +596,12 @@ export default function Reader({ linkId, paragraphId, sourceVersion, foldLevel, 
               {translation.items.size}/{translation.progress.total} párrafos{translation.progress.running ? " · traduciendo…" : ""}{translation.progress.error ? " · incompleta" : ""}
             </span>}
           </div>}
-          {level === 1 ? <FamilyLinks key={`links:${linkId}:${link.article_source.version || ""}:${link.fetched_at || ""}`} className="reader-links"><div ref={textRef} className="reader-text" style={{ fontSize: FONT_SIZES[fontIdx] }}>
+          {level === 1 ? <FamilyLinks key={`links:${linkId}:${link.article_source.version || ""}:${link.fetched_at || ""}:${marks.map((m) => m.id).join()}`} className="reader-links"><div ref={textRef} className="reader-text" style={{ fontSize: FONT_SIZES[fontIdx] }}>
             {link.article_source.paragraphs.map((p, i, paragraphs) => <React.Fragment key={p.id}>
               {link.content_text.slice(i ? paragraphs[i - 1].end : 0, p.start)}
-              <span id={p.id} tabIndex={-1} className={activeParagraph === p.id ? "reader-paragraph reader-paragraph-active" : "reader-paragraph"}>{p.text}</span>
+              <span id={p.id} tabIndex={-1} className={activeParagraph === p.id ? "reader-paragraph reader-paragraph-active" : "reader-paragraph"}>{slices(p, marks).map((s, n) => (s.mark
+                ? <mark key={n} className={activeHighlight === s.mark.id ? "reader-mark-active" : undefined} title={s.mark.note || undefined} onClick={() => showHighlight(s.mark.id)}>{s.text}</mark>
+                : <React.Fragment key={n}>{s.text}</React.Fragment>))}</span>
               {passagesOpen && <button type="button" className="btn btn-sm ml-2 select-none" disabled={passageBusy}
                 onClick={() => collectPassage({ paragraph_id: p.id })}>
                 {en ? "Add paragraph" : "Añadir párrafo"}

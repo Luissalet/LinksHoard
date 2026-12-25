@@ -130,7 +130,7 @@ select.field { appearance: auto; }
 
 .toast { position: fixed; left: 50%; bottom: 20px; transform: translateX(-50%); background: #22303f; color: #fff; padding: 10px 16px; border-radius: 8px; box-shadow: 0 8px 28px #1622302a; font-size: 13px; z-index: 50; max-width: calc(100vw - 32px); }
 
-dialog { border: 0; border-radius: 12px; padding: 24px; max-width: 440px; width: calc(100vw - 32px); box-shadow: 0 24px 70px #16223026; color: var(--ink); }
+dialog { margin: auto; border: 0; border-radius: 12px; padding: 24px; max-width: 440px; width: calc(100vw - 32px); box-shadow: 0 24px 70px #16223026; color: var(--ink); }
 dialog::backdrop { background: #16223055; }
 
 [data-hoard-arrived] { outline: 2px solid var(--accent); outline-offset: 4px; }
